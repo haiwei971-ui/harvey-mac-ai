@@ -20,6 +20,12 @@ Harvey 独立运行。它保留系统的千问扩展、Siri 默认回答和苹�
 
 自检只验证这条 API 路径和回复内容。报告标注请求的模型，无法证明服务商内部实际运行的模型。国行 Mac 真机结果、真实 API 调用及 Siri 语音仍[待验收](https://github.com/haiwei971-ui/harvey-mac-ai/issues/1)。
 
+### 配置 OpenAI 或其他自有 API
+
+点击菜单栏气泡打开独立窗口。在 **Custom API（自有 API）** 下点 **Use OpenAI（填入 OpenAI）**，应用会填入 `https://api.openai.com/v1` 和 `gpt-5.4-mini`。也可以手动填写其他兼容地址和模型。预填按钮不会发请求或修改钥匙串。使用自己的 [OpenAI API 密钥](https://platform.openai.com/api-keys)，确认账户有调用权限后再点 **Save key（保存到钥匙串）**。可在「测试连接」前修改模型名。
+
+切到浏览器复制内容时，窗口保持打开。若窗口被遮住或最小化，再点菜单栏气泡即可回到同一窗口。关闭窗口会清除未保存的密钥，重开仍保留本次运行中的自有 API 地址和模型名草稿。退出应用后，只恢复已保存的配置。
+
 ## 构建与运行
 
 最低系统要求为 **macOS 27.3**，支持后续版本。建议使用带有 macOS 27.3 或更新 SDK 的完整 Xcode。选好 Xcode 并完成首次启动，确保 `xcrun --sdk macosx --show-sdk-version` 显示符合条件的版本。仅安装命令行工具无法生成系统所需的动作数据。

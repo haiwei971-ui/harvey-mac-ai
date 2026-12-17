@@ -78,9 +78,9 @@ struct MenuApp: App {
     }
 
     var body: some Scene {
-        MenuBarExtra("Harvey Mac AI", systemImage: "bubble.left.and.text.bubble.right") {
-            Panel(openTextTools: { services.open() })
-        }
-        .menuBarExtraStyle(.window)
+        // The delegate owns the status item and a regular AppKit window.
+        // Retain the SwiftUI app lifecycle and its standard editing commands.
+        Settings { EmptyView() }
+            .commands { CommandGroup(replacing: .appSettings) {} }
     }
 }

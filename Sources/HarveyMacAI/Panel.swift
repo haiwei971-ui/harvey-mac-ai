@@ -3,6 +3,7 @@ import AppKit
 import HarveyCore
 
 struct Panel: View {
+    @ObservedObject var draft: PanelDraft
     let openTextTools: () -> Void
     @State private var conversation = Conversation()
     @State private var expiry: Task<Void, Never>?
@@ -14,11 +15,12 @@ struct Panel: View {
     private var selected: Model? { try? provider.model(name: modelName.wrappedValue, custom: address) }
     @AppStorage("ollama.model") private var ollamaName = ""
     @AppStorage("studio.model") private var studioName = ""
-    @AppStorage("remote.model") private var remoteName = ""
+    @AppStorage("remote.model") private var savedModel = ""
     @AppStorage("remote.base") private var savedBase = ""
     @AppStorage(ShortcutTarget.key) private var shortcut = ""
-    @State private var address = UserDefaults.standard.string(forKey: "remote.base") ?? ""
-    @State private var secret = ""
+    private var address: String { draft.address }
+    private var secret: String { draft.secret }
+    @State private var confirmPreset = false
     @State private var prompt = ""
     @State private var answer = ""
     @State private var status = ""
@@ -30,7 +32,7 @@ struct Panel: View {
         switch backend {
         case .ollama: return $ollamaName
         case .studio: return $studioName
-        case .remote: return provider == .deepSeek ? $deepSeekName : $remoteName
+        case .remote: return provider == .deepSeek ? $deepSeekName : $draft.modelName
         }
     }
 
@@ -40,6 +42,13 @@ struct Panel: View {
     }
 
     var body: some View {
+        ScrollView {
+            content.padding(16)
+        }
+        .frame(minWidth: 460, idealWidth: 500, minHeight: 390, idealHeight: 640)
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Label("Harvey Mac AI", systemImage: "sparkles").font(.headline)
@@ -52,19 +61,24 @@ struct Panel: View {
                 ProviderPicker(provider: $provider).pickerStyle(.segmented)
                     .onChange(of: provider) {
                         clear()
-                        secret = ""
-                        address = savedBase
+                        draft.secret = ""
                     }
                 if provider == .custom {
-                    TextField("https://example.com/v1", text: $address)
-                        .textFieldStyle(.roundedBorder)
-                        .onChange(of: address) { clear(); secret = "" }
+                    customAddress
                 }
                 ModelPicker(provider: provider, name: modelName)
-                    .onChange(of: modelName.wrappedValue) { clear() }
-                Label(destination, systemImage: backend == .remote ? "network" : "desktopcomputer")
-                    .font(.caption.monospaced()).textSelection(.enabled)
-                    .foregroundStyle(backend == .remote ? Color.orange : Color.secondary)
+                    .onChange(of: modelName.wrappedValue) {
+                        clear()
+                        // Keep the last saved address and its model paired for Text Tools.
+                        if provider == .custom, !savedBase.isEmpty, destination == savedBase {
+                            savedModel = draft.modelName
+                        }
+                    }
+                if provider != .custom || !address.isEmpty {
+                    Label(destination, systemImage: backend == .remote ? "network" : "desktopcomputer")
+                        .font(.caption.monospaced()).textSelection(.enabled)
+                        .foregroundStyle(backend == .remote ? Color.orange : Color.secondary)
+                }
                 Text(backend == .remote
                      ? ui("Tests and questions use this API and may incur charges.", "测试和提问将发送至上述 API，可能产生费用。")
                      : ui("Use a downloaded model. The local server controls any onward routing.",
@@ -167,11 +181,13 @@ struct Panel: View {
                 ScrollView {
                     Text(verbatim: answer).textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                }.frame(maxHeight: 150)
+                }.frame(height: 150)
             }
         }
-        .padding(16).frame(width: 442)
-        .onDisappear { secret = "" }
+        .onDisappear {
+            job?.cancel()
+            expiry?.cancel()
+        }
     }
 
     private var shortcutSelection: some View {
@@ -210,9 +226,34 @@ struct Panel: View {
             : ui("Could not copy the command.", "复制失败。")
     }
 
+    private var customAddress: some View {
+        HStack {
+            TextField(ui("HTTPS base URL", "HTTPS 基础地址"), text: $draft.address)
+                .textFieldStyle(.roundedBorder)
+                .accessibilityIdentifier("custom-base")
+                .onChange(of: address) { clear() }
+            Button(ui("Use OpenAI", "填入 OpenAI")) {
+                if address.isEmpty && draft.modelName.isEmpty && secret.isEmpty {
+                    draft.useOpenAI()
+                } else {
+                    confirmPreset = true
+                }
+            }
+            .confirmationDialog(ui("Fill the OpenAI address and model?", "填入 OpenAI 地址和模型？"),
+                                isPresented: $confirmPreset, titleVisibility: .visible) {
+                Button(ui("Use OpenAI", "填入 OpenAI")) { draft.useOpenAI() }
+                Button(ui("Cancel", "取消"), role: .cancel) {}
+            } message: {
+                Text(ui("This replaces the current fields. Changing the destination clears the unsaved key. Saved keys stay in Keychain.",
+                        "将替换当前地址和模型。切换地址会清空未保存的密钥。已存入钥匙串的密钥不受影响。"))
+            }
+        }
+    }
+
     private var credentials: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SecureField(ui("New API key", "新 API 密钥"), text: $secret)
+            SecureField(ui("New API key", "新 API 密钥"), text: $draft.secret)
+                .accessibilityIdentifier("new-api-key")
             HStack {
                 Button(ui("Save key", "保存到钥匙串")) { changeKey(remove: false) }
                     .disabled(secret.isEmpty)
@@ -241,18 +282,24 @@ struct Panel: View {
             if remove {
                 try Keychain.remove(for: base)
                 clear()
-                if savedBase == base.absoluteString { savedBase = "" }
+                if savedBase == base.absoluteString {
+                    savedBase = ""
+                    savedModel = ""
+                }
                 status = ui("Key removed.", "密钥已移除。")
             } else {
                 try Keychain.save(secret, for: base)
                 clear()
-                if provider == .custom { savedBase = base.absoluteString }
+                if provider == .custom {
+                    savedBase = base.absoluteString
+                    savedModel = draft.modelName
+                }
                 status = ui("Saved to Keychain.", "已保存到钥匙串。")
             }
             if revoke {
                 status += ui(" Rebind your API command.", " 原 API 命令已停用。")
             }
-            secret = ""
+            draft.secret = ""
         } catch { status = explain(error) }
     }
 

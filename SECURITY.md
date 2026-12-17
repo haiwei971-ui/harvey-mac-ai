@@ -22,6 +22,10 @@ Harvey Mac AI is a development preview. Use synthetic input for testing.
 
 The app has no analytics client or conversation database. Questions and answers can remain in the panel until cleared. Use **Clear** after a session. The app uses ephemeral URL sessions, rejects HTTP redirects, limits inputs to 64 KiB and responses to 2 MiB, and does not display raw provider errors. A cancelled request may already have reached the provider.
 
+## Editing a key
+
+The configuration window stays open when the app loses focus. Its masked key field keeps unsaved input in memory until you close the window, change the provider or configured destination, save or remove the key, or quit. No key is saved by switching apps or selecting a preset. The form does not read a stored key back into the field. Closing the window keeps unfinished custom address and model edits in memory until quit. Previously saved Keychain items remain separate.
+
 ## Conversation lifetime
 
 Changing the service, address or model, saving or deleting a key in the app, toggling memory or choosing **Clear** resets the conversation. History expires after ten idle minutes. The next request checks the expiry even if the Mac was asleep. A new destination never inherits or restores the old context. Failed and cancelled requests do not create turns. The app never attaches this context to Text Tools, CLI, Siri or diagnostic requests.
