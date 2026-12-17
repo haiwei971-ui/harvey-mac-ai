@@ -1,14 +1,6 @@
 name: Local model
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - .github/workflows/local-model.yml
-      - scripts/local_model.py
-      - scripts/build-app.sh
-      - Package.swift
-      - Sources/**
 
 permissions:
   contents: read

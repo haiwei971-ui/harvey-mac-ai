@@ -7,6 +7,7 @@ import platform
 import re
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 import urllib.request
@@ -16,9 +17,10 @@ VERSION = "0.40.23"
 SHA256 = "db9a87f4340ab65a2231d728f15a44cb63532c6882994dc3bdb16469e53093ed"
 URL = f"https://github.com/ollama/ollama/releases/download/v{VERSION}/ollama-darwin.tgz"
 MODEL = "qwen2.5:0.5b"
-MODEL_ID = "a8b0c5157701"
+MODEL_ID = "a8b0c51577010a279d933d14c2a8ab4b268079d44c5c8830c0a93900f1827c67"
 ADDRESS = ("127.0.0.1", 11434)
-APP = Path("dist/Harvey Mac AI.app/Contents/MacOS/HarveyMacAI").resolve()
+BASE = Path(os.getenv("RUNNER_TEMP", ".")) / "preview" if sys.argv[1:] == ["--preview"] else Path("dist")
+APP = (BASE / "Harvey Mac AI.app/Contents/MacOS/HarveyMacAI").resolve()
 PROMPT = "请用中文回答：苹果和香蕉都属于哪类食物？只用两个汉字回答。"
 HTTP = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
@@ -46,6 +48,8 @@ def ask():
 
 
 def test(root):
+    require(sys.argv[1:] in ([], ["--preview"]), "unexpected arguments")
+    print("Testing executable SHA-256", hashlib.sha256(APP.read_bytes()).hexdigest(), flush=True)
     archive = root / "ollama.tgz"
     subprocess.run(["curl", "-fsSL", "--proto", "=https", "--proto-redir", "=https",
                     "--max-time", "240", "--retry", "2", "-o", str(archive), URL], check=True)
@@ -82,7 +86,7 @@ def test(root):
                 hint = re.findall(rb"(?:[0-9]{3} (?:Forbidden|Not Found|Unauthorized|Too Many Requests)|timeout|EOF|connection refused)", pull.stderr)
                 raise RuntimeError(f"model pull failed with exit {pull.returncode}, signals {hint[-3:]}")
             digests = [m["digest"] for m in api("tags")["models"] if m["name"] == MODEL]
-            require(len(digests) == 1 and digests[0].startswith(MODEL_ID), "unexpected model revision")
+            require(digests == [MODEL_ID], "unexpected model revision")
             print(f"Local model {MODEL} digest {digests[0]}", flush=True)
             started = time.monotonic()
             result = ask()
@@ -92,6 +96,13 @@ def test(root):
             require(re.search(r"[\u4e00-\u9fff]", text), "no Chinese characters in answer")
             require(any(m["digest"] == digests[0] for m in api("ps")["models"]), "model not resident")
             print(f"PASS local inference, Han text received, {elapsed:.2f}s, expected term present: {'水果' in text}")
+            diagnostic = subprocess.run([str(APP), "--check", "ollama", MODEL],
+                                        capture_output=True, timeout=100, check=False)
+            require(diagnostic.returncode == 0 and b"han=yes" in diagnostic.stdout,
+                    "local diagnostic did not confirm Han text")
+            require(MODEL.encode() not in diagnostic.stdout and PROMPT.encode() not in diagnostic.stdout,
+                    "diagnostic report exposed input")
+            print("PASS built-in diagnostic against the loaded model")
         except Exception:
             # Only report known failure categories, never raw server logs.
             errors = (root / "server.log").read_text(errors="replace").lower()

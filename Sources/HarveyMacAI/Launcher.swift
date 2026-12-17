@@ -12,14 +12,19 @@ enum Launcher {
             return
         }
         // The Shortcuts entry point never reads the menu's provider or Keychain.
-        guard args.count == 3, args[0] == "--ask",
+        guard args.count == 3, ["--ask", "--check"].contains(args[0]),
               let backend = Backend(rawValue: args[1]), backend.localBase != nil else {
-            fail("Usage: HarveyMacAI --ask ollama|lm-studio MODEL < prompt.txt", 64)
+            fail("Usage: HarveyMacAI --ask|--check ollama|lm-studio MODEL", 64)
         }
         let modelName = args[2]
         Task.detached {
             do {
                 let model = try Model(backend: backend, name: modelName)
+                if args[0] == "--check" {
+                    let check = try await LocalCheck.run(model)
+                    FileHandle.standardOutput.write(Data((check.report + "\n").utf8))
+                    exit(check.hasHan ? 0 : 2)
+                }
                 var data = Data()
                 while data.count <= 65536 {
                     let chunk = FileHandle.standardInput.readData(ofLength: 65537 - data.count)

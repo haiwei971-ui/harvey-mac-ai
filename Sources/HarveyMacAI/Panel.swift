@@ -77,7 +77,9 @@ struct Panel: View {
                     ProgressView().controlSize(.small)
                     Button(ui("Cancel", "取消")) { job?.cancel() }
                 } else {
-                    Button(ui("Test", "测试连接")) { send(test: true) }
+                    Button(backend == .remote ? ui("Test", "测试连接") : ui("Check Mac", "本机自检")) {
+                        send(test: true)
+                    }
                         .help(ui("Send only a fixed test prompt.", "仅发送固定测试语句。"))
                         .disabled(!secret.isEmpty)
                     Button(ui("Clear", "清空")) { clear() }
@@ -160,6 +162,15 @@ struct Panel: View {
             job = Task { @MainActor in
                 defer { job = nil }
                 do {
+                    if test && model.backend.localBase != nil {
+                        let check = try await LocalCheck.run(model)
+                        try Task.checkCancellation()
+                        status = check.hasHan
+                            ? ui("Reply contains Han characters.", "已收到包含汉字的回答。")
+                            : ui("Connected, but no Han characters in reply.", "模型已连接，回答中未检测到汉字。")
+                        answer = check.report
+                        return
+                    }
                     let text = try await Chat.ask(model, prompt: question, key: key)
                     try Task.checkCancellation()
                     if test {

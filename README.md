@@ -7,7 +7,7 @@
 
 应用面向包括国行 Mac 在内的用户。菜单栏功能不依赖 Apple 智能或千问扩展，无需更改系统地区、代理、证书信任或 SIP。快捷指令需要手动配置，只处理你明确交给它的问题。Siri 的默认回答和苹果原生写作工具保持原样。
 
-[构建与运行](#构建与运行) · [使用 Siri](docs/Shortcuts.md) · [立项与路线图](docs/Project.md) · [隐私边界](SECURITY.md)
+[构建与运行](#构建与运行) · [国行 Mac 自检](docs/DeviceCheck.md) · [使用 Siri](docs/Shortcuts.md) · [立项与路线图](docs/Project.md) · [隐私边界](SECURITY.md)
 
 ## 构建与运行
 
@@ -21,7 +21,7 @@ bash scripts/build-app.sh
 open "dist/Harvey Mac AI.app"
 ```
 
-点按菜单栏的对话气泡图标。选择服务，填写实际可用的模型标识，点击「测试连接」。测试只发送固定短句，可能消耗少量 API 额度。显示「模型已返回文本」后，输入问题再发送。
+点按菜单栏的对话气泡图标，选择服务，填写实际可用的模型标识。选择本机服务后，点击「本机自检」发送固定中文问题。报告出现 `text=yes han=yes` 表示模型返回了包含汉字的文本。选择远程 API 时，可点击「测试连接」发送固定短句，可能消耗少量 API 额度。
 
 | 服务 | 地址 | 使用前准备 |
 | --- | --- | --- |
@@ -42,7 +42,7 @@ printf '%s' '用一句话解释什么是单元测试。' | \
 
 然后按照[快捷指令配置指南](docs/Shortcuts.md)添加「请求输入」「运行 Shell 脚本」「显示结果」。激活 Siri，说「问我的模型」，再按提示提问。快捷指令只连接本机服务，不读取菜单栏的远程密钥。
 
-**验证范围**　自动测试使用模拟模型服务。国行 Mac 的语音流程、真实模型响应、菜单栏交互及钥匙串授权仍需[实机验收](https://github.com/haiwei971-ui/harvey-mac-ai/issues/1)。
+**验证范围**　Apple 芯片测试机已验证 Ollama 真实中文推理、停止服务后的错误处理和钥匙串隔离。LM Studio 已通过模拟接口测试。国行 Mac 的语音流程、真实 LM Studio、菜单栏交互及钥匙串授权仍需[实机验收](https://github.com/haiwei971-ui/harvey-mac-ai/issues/1)。
 
 ## 预览包与验证
 

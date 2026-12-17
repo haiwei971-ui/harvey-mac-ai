@@ -6,6 +6,7 @@ Harvey Mac AI is a development preview. Use synthetic input for testing.
 | --- | --- |
 | Question | One model request to the displayed destination. Each request contains only the current turn. |
 | Test prompt | A fixed short string sent to the selected model. The question field is excluded. |
+| Local check | The fixed diagnostic prompt goes to the selected loopback server. The report shows OS version, process architecture, UI language, backend type, elapsed time and text detection flags. It is not uploaded. |
 | Answer | Plain text in the menu panel or standard output for the invoking shortcut. |
 | API key | The remote mode uses a non-synchronizing Keychain item scoped to the normalized HTTPS base URL, including its path. The CLI does not access it. |
 | Settings | Model names and the last saved remote base URL are stored in user preferences. Keep secrets out of these fields. |

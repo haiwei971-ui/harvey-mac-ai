@@ -80,4 +80,30 @@ final class HarveyCoreTests: XCTestCase {
             }
         }
     }
+
+    func testCheckNeverEchoesModelText() {
+        let sample = LocalCheck(backend: .ollama, answer: "机密测试标记secret-example", milliseconds: 12)
+        XCTAssertTrue(sample.hasHan)
+        XCTAssertTrue(sample.report.contains("service=ollama"))
+        XCTAssertTrue(sample.report.contains("time_ms=12"))
+        XCTAssertFalse(sample.report.contains("secret-example"))
+        XCTAssertFalse(sample.report.contains("机密测试标记"))
+        XCTAssertFalse(sample.report.contains(LocalCheck.prompt))
+    }
+
+    func testEnglishOnlyIsNotChineseSuccess() {
+        let sample = LocalCheck(backend: .studio, answer: "fruit 🍌", milliseconds: 3)
+        XCTAssertFalse(sample.hasHan)
+        XCTAssertTrue(sample.report.contains("han=no"))
+    }
+
+    func testLocalCheckRejectsRemoteBeforeRequest() async throws {
+        let model = try Model(backend: .remote, name: "test", remoteBase: "https://example.invalid/v1")
+        do {
+            _ = try await LocalCheck.run(model)
+            XCTFail("unexpected remote request")
+        } catch {
+            XCTAssertEqual(error as? HarveyError, .badEndpoint)
+        }
+    }
 }
