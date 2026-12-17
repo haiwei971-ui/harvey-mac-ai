@@ -37,12 +37,11 @@ jobs:
           swift test 2>&1 | tee "$RUNNER_TEMP/harvey-tests.log"
           grep -Eq 'Executed [1-9][0-9]* tests?, with 0 failures' "$RUNNER_TEMP/harvey-tests.log"
       - name: Build and verify local app bundle
+        if: steps.platform.outputs.sdk_ok == 'yes'
         run: bash scripts/build-app.sh
-      - name: Show available metadata tools on build failure
-        if: failure()
-        run: |
-          xcrun appintentsmetadataprocessor --help
-          xcrun swiftc -help-hidden | grep -E 'const-|const |emit-const'
+      - name: Cross-compile the app for macOS 27.3 when the hosted SDK is older
+        if: steps.platform.outputs.sdk_ok == 'no'
+        run: bash scripts/cross-build.sh
       - name: Exercise Shortcuts command with local fixtures
         if: steps.platform.outputs.runtime == 'yes'
         run: python3 scripts/smoke.py
