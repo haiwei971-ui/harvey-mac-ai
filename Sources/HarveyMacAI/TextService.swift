@@ -4,11 +4,20 @@ import HarveyCore
 
 @MainActor
 final class TextService: NSObject, NSApplicationDelegate, NSWindowDelegate {
+    private lazy var mainPanel = PanelWindow { [weak self] in self?.open() }
     private var window: NSWindow?
     private var run: SelectionRun?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.servicesProvider = self
+        mainPanel.install()
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        mainPanel.showMainPanel()
+        return false
     }
 
     @objc(processSelection:userData:error:)
