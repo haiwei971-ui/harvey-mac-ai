@@ -19,13 +19,23 @@ final class DragTests: XCTestCase {
         app.typeKey("w", modifierFlags: .command)
         XCTAssertTrue(window.waitForNonExistence(timeout: 6))
 
+        try moveOne("AfterClose")
+        app.activate()
+        app.typeKey("q", modifierFlags: .command)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 6))
+        try moveOne("AfterQuit")
+    }
+
+    @MainActor private func moveOne(_ name: String) throws {
         let fm = FileManager.default
         let id = "HarveyDrag-" + UUID().uuidString.prefix(8)
         let folder = fm.temporaryDirectory.appendingPathComponent(id)
         let target = folder.appendingPathComponent("DropHere")
         try fm.createDirectory(at: target, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: folder) }
-        for label in ["AfterClose", "AfterQuit"] {
+        // Give each phase a fresh folder and equal drag distance. A move out of
+        // a shared list changes row spacing and can leave the next row selected.
+        for label in [name, "Buffer1", "Buffer2", "Buffer3", "Buffer4"] {
             try Data(label.utf8).write(to: folder.appendingPathComponent(label + ".txt"))
         }
         let finder = XCUIApplication(bundleIdentifier: "com.apple.finder")
@@ -41,34 +51,28 @@ final class DragTests: XCTestCase {
                                     names, names, names, names)
             return files.descendants(matching: .any).matching(match).firstMatch
         }
-        for name in ["AfterClose", "AfterQuit"] {
-            if name == "AfterQuit" {
-                app.terminate()
-                XCTAssertTrue(app.wait(for: .notRunning, timeout: 6))
-                finder.activate()
-            }
-            let source = row(name)
-            let dest = row("DropHere")
-            guard source.waitForExistence(timeout: 7), dest.waitForExistence(timeout: 7) else {
-                print(files.debugDescription.split(separator: "\n").filter {
-                    $0.contains("After") || $0.contains("DropHere") || $0.contains("Outline,") ||
-                    $0.contains("Alert,") || $0.contains("Sheet,") || $0.contains("Dialog,")
-                }.joined(separator: "\n").prefix(2400))
-                XCTFail("Finder did not expose both fixture rows")
-                return
-            }
-            print("Finder fixture from \(source.frame) to \(dest.frame)")
-            let start = source.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
-            let end = dest.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
-            start.click(forDuration: 0.5, thenDragTo: end)
-            let moved = target.appendingPathComponent(name + ".txt")
-            let deadline = Date().addingTimeInterval(6)
-            while !fm.fileExists(atPath: moved.path) && Date() < deadline {
-                RunLoop.current.run(until: Date().addingTimeInterval(0.2))
-            }
-            XCTAssertFalse(fm.fileExists(atPath: folder.appendingPathComponent(name + ".txt").path))
-            XCTAssertEqual(try Data(contentsOf: moved), Data(name.utf8))
-            print("PASS Finder moved a temporary file \(name)")
+        let source = row(name)
+        let dest = row("DropHere")
+        guard source.waitForExistence(timeout: 7), dest.waitForExistence(timeout: 7) else {
+            print(files.debugDescription.split(separator: "\n").filter {
+                $0.contains("After") || $0.contains("DropHere") || $0.contains("Outline,") ||
+                $0.contains("Alert,") || $0.contains("Sheet,") || $0.contains("Dialog,")
+            }.joined(separator: "\n").prefix(2400))
+            XCTFail("Finder did not expose both fixture rows")
+            return
         }
+        print("Finder fixture from \(source.frame) to \(dest.frame)")
+        let start = source.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
+        let end = dest.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
+        start.click(forDuration: 0.5, thenDragTo: end)
+        let moved = target.appendingPathComponent(name + ".txt")
+        let deadline = Date().addingTimeInterval(6)
+        while !fm.fileExists(atPath: moved.path) && Date() < deadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        }
+        XCTAssertFalse(fm.fileExists(atPath: folder.appendingPathComponent(name + ".txt").path))
+        XCTAssertEqual(try Data(contentsOf: moved), Data(name.utf8))
+        print("PASS Finder moved a temporary file \(name)")
+        finder.typeKey("w", modifierFlags: .command)
     }
 }
