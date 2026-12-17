@@ -8,6 +8,7 @@ struct Panel: View {
     @AppStorage("studio.model") private var studioName = ""
     @AppStorage("remote.model") private var remoteName = ""
     @AppStorage("remote.base") private var savedBase = ""
+    @AppStorage(ShortcutTarget.key) private var shortcut = ""
     @State private var address = ""
     @State private var secret = ""
     @State private var prompt = ""
@@ -44,7 +45,7 @@ struct Panel: View {
                     Text(ui("Remote", "远程 API")).tag(Backend.remote)
                 }
                 .labelsHidden().pickerStyle(.segmented)
-                .onChange(of: backend) { _ in
+                .onChange(of: backend) {
                     clear()
                     secret = ""
                     address = savedBase
@@ -52,7 +53,7 @@ struct Panel: View {
                 if backend == .remote { credentials }
                 TextField(ui("Model ID", "模型标识"), text: modelName)
                     .textFieldStyle(.roundedBorder)
-                    .onChange(of: modelName.wrappedValue) { _ in
+                    .onChange(of: modelName.wrappedValue) {
                         answer = ""
                         status = ""
                     }
@@ -64,6 +65,18 @@ struct Panel: View {
                      : ui("Use a downloaded model. The local server controls any onward routing.",
                           "请选择已下载的模型。本机服务仍可能自行转发请求。"))
                     .font(.caption).foregroundStyle(.secondary)
+                shortcutSelection
+                if !shortcut.isEmpty {
+                    HStack {
+                        Text(ui("Using an ad hoc build? Use Run Shell Script.",
+                                "临时签名版请用「运行 Shell 脚本」。"))
+                            .font(.caption).foregroundStyle(.secondary)
+                        Spacer()
+                        Button(ui("Copy command", "复制兼容命令")) { copyCommand() }
+                            .controlSize(.small)
+                            .help(ui("Pass your question via standard input.", "将问题作为标准输入传入。"))
+                    }
+                }
             }
             .disabled(job != nil)
             Divider()
@@ -106,10 +119,46 @@ struct Panel: View {
         .onDisappear { secret = "" }
     }
 
+    private var shortcutSelection: some View {
+        HStack {
+            if let pinned = try? ShortcutTarget(saved: shortcut) {
+                let service = pinned.model.backend == .ollama ? "Ollama" : "LM Studio"
+                Text(verbatim: "Siri · \(service) / \(pinned.model.name)")
+                    .lineLimit(1).truncationMode(.middle).help(pinned.model.name)
+            } else {
+                Text(ui("Siri · No local model", "Siri · 未设置本机模型"))
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            if !shortcut.isEmpty {
+                Button(ui("Unlink", "解除绑定")) { shortcut = ""; status = "" }
+            }
+            if backend.localBase != nil {
+                Button(ui("Set for Siri", "设为 Siri 模型")) {
+                    do {
+                        let target = try ShortcutTarget(backend: backend, name: modelName.wrappedValue)
+                        shortcut = try target.encode()
+                        status = ui("Local model saved for Shortcuts.", "已为快捷指令保存本机模型。")
+                    } catch { status = explain(error) }
+                }.disabled(modelName.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }.font(.caption).controlSize(.small)
+    }
+
+    private func copyCommand() {
+        guard let path = Bundle.main.executableURL?.path else { return }
+        let command = ShortcutTarget.shellCommand(executable: path)
+        let clipboard = NSPasteboard.general
+        clipboard.clearContents()
+        status = clipboard.setString(command, forType: .string)
+            ? ui("Copied. Pass input to stdin.", "已复制。请将输入传递至标准输入。")
+            : ui("Could not copy the command.", "复制失败。")
+    }
+
     private var credentials: some View {
         VStack(alignment: .leading, spacing: 8) {
             TextField("https://example.com/v1", text: $address)
-                .onChange(of: address) { _ in
+                .onChange(of: address) {
                     clear()
                     secret = ""
                 }

@@ -7,12 +7,20 @@ permissions:
 
 jobs:
   inference:
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+      - name: Require a macOS 27.3+ runtime for this live check
+        id: platform
+        run: bash scripts/platform.sh
+      - name: Stop if the host cannot run the app
+        if: steps.platform.outputs.runtime != 'yes'
+        run: |
+          echo "::error::Live model verification requires macOS 27.3 or newer."
+          exit 1
       - name: Build the menu app
         run: bash scripts/build-app.sh
       - name: Verify an actual Chinese reply and failure after shutdown

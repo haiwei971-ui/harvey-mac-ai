@@ -6,7 +6,7 @@ Ask a model from the macOS menu bar. Pick Ollama or LM Studio on your Mac, or en
 
 ## Build from source
 
-Use macOS 13 or later and a Swift 5.9 or newer toolchain.
+The app targets macOS 27.3 and later. Use full Xcode with the macOS 27.3 SDK or newer. The Xcode build packages the App Intents metadata and localizations.
 
 ```bash
 git clone https://github.com/haiwei971-ui/harvey-mac-ai.git
@@ -20,16 +20,23 @@ Open the speech bubble in your menu bar. Start a local model server and enter it
 
 ## Set up a voice shortcut
 
-Move the built app to `~/Applications`. Create a shortcut named “Ask my model”. Add **Ask for Input** with the Text type, **Run Shell Script** with input passed to stdin, then **Show Result** or **Speak Text**. Use this script with your model ID. For LM Studio, replace `ollama` with `lm-studio`.
+1. Move the app to Applications, open it, select a local model, and choose **Check Mac**. Click **Set for Siri**. The Siri row shows the saved destination. Changing the menu model or selecting Remote leaves it unchanged. **Unlink** clears it.
+2. For the ad hoc build, click **Copy command**. In Shortcuts, add **Ask for Input**, **Run Shell Script**, and **Show Result**. Paste the copied command and pass the input via stdin. Move the app before copying its path.
+3. To test the native **Ask Local Model** action without a shell, use a Mac with an existing Apple Development identity and run `HARVEY_TEAM_ID=YOURTEAMID bash scripts/build-app.sh` with your own team ID. The script verifies the team in the signature. Replace the shell action with **Ask Local Model** and supply the input as its **Question**. Signed execution still needs device verification.
+4. Name the shortcut “Ask my model”, run it manually, then try Siri.
+
+The action uses a 20-second network timeout. Warm up the model first if needed. The following commands read a single question from stdin. The first calls the same intent handler directly, bypassing system discovery. The second keeps the previous explicit model selection. Use `lm-studio` for LM Studio.
 
 ```bash
-"$HOME/Applications/Harvey Mac AI.app/Contents/MacOS/HarveyMacAI" --ask ollama 'YOUR_MODEL_ID'
+app="/Applications/Harvey Mac AI.app/Contents/MacOS/HarveyMacAI"
+printf '%s' 'What is a unit test?' | "$app" --shortcut
+printf '%s' 'What is a unit test?' | "$app" --ask ollama 'YOUR_MODEL_ID'
 ```
-
-Keep the question on standard input. Never insert spoken text into the shell command. Test the shortcut manually, then ask Siri to run it by name. The CLI accepts only the two loopback destinations and does not use the menu's remote credentials.
 
 ## What the preview covers
 
 Each request contains one question. A network error stops the request. Harvey never switches providers automatically. A server on your Mac may still forward requests, and Siri may use Apple services. Check [data handling](../SECURITY.md) before using sensitive text.
 
-An Apple silicon CI Mac has run real Ollama inference with Qwen2.5 0.5B, a server shutdown test and a Keychain isolation check. LM Studio uses a mock server. Real LM Studio, Keychain permission dialogs and hands-free interactions on mainland China Macs still need [device testing](https://github.com/haiwei971-ui/harvey-mac-ai/issues/1). The temporary Apple silicon build in Actions is ad hoc signed and has no Developer ID signature or notarization. Build from source if macOS blocks a downloaded preview.
+The ad hoc build lacks a signing team. A previous test showed the action in Shortcuts, but the system could not connect to the app. Native invocation, real LM Studio and hands-free Siri on mainland China Macs running macOS 27.3 or later still need [device testing](https://github.com/haiwei971-ui/harvey-mac-ai/issues/1).
+
+The arm64 artifact labeled `build-only` has passed compilation and bundle checks only. The `preview` label additionally requires a compatible host to launch the app and run live Ollama inference. Neither artifact is Developer ID signed or notarized. If macOS blocks it, keep system protections enabled and build from source.

@@ -1,7 +1,7 @@
 name: macOS
 on:
   push:
-    branches: [main]
+    branches: [main, feature/native-app-intents]
   pull_request:
   workflow_dispatch:
 
@@ -10,25 +10,48 @@ permissions:
 
 jobs:
   swift:
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Show toolchain
-        run: swift --version
+      - name: Check the macOS 27.3 runtime requirement
+        id: platform
+        run: bash scripts/platform.sh
+      - name: Type-check tests for macOS 27.3 without launching the app
+        if: steps.platform.outputs.runtime == 'no'
+        run: |
+          set -euo pipefail
+          target="arm64-apple-macosx27.3"
+          xcrun swiftc -target "$target" -parse-as-library -enable-testing -emit-module -module-name HarveyCore Sources/HarveyCore/*.swift -emit-module-path "$RUNNER_TEMP/HarveyCore.swiftmodule"
+          dev="$(xcrun --sdk macosx --show-sdk-platform-path)/Developer"
+          xcrun swiftc -target "$target" -I "$RUNNER_TEMP" -I "$dev/usr/lib" -F "$dev/Library/Frameworks" -typecheck Tests/HarveyCoreTests/*.swift
+          xcrun swiftc -target "$target" -I "$RUNNER_TEMP" -parse-as-library -typecheck Sources/HarveyMacAI/*.swift
+          xcrun swiftc -target "$target" -I "$dev/usr/lib" -F "$dev/Library/Frameworks" -D HARVEY_DISPOSABLE_MAC -typecheck Mac/UITests/*.swift
       - name: Run XCTest and check discovery
+        if: steps.platform.outputs.runtime == 'yes'
         shell: bash
         run: |
           set -euo pipefail
           swift test 2>&1 | tee "$RUNNER_TEMP/harvey-tests.log"
           grep -Eq 'Executed [1-9][0-9]* tests?, with 0 failures' "$RUNNER_TEMP/harvey-tests.log"
       - name: Build and verify local app bundle
+        if: steps.platform.outputs.sdk_ok == 'yes'
         run: bash scripts/build-app.sh
+      - name: Cross-compile the app for macOS 27.3 when the hosted SDK is older
+        if: steps.platform.outputs.sdk_ok == 'no'
+        run: bash scripts/cross-build.sh
       - name: Exercise Shortcuts command with local fixtures
+        if: steps.platform.outputs.runtime == 'yes'
         run: python3 scripts/smoke.py
+      - name: Run the packaged App Intent against a private fixture
+        if: steps.platform.outputs.runtime == 'yes'
+        run: |
+          swiftc Sources/HarveyCore/*.swift scripts/CancelCheck.swift -o "$RUNNER_TEMP/harvey-cancel-check"
+          python3 scripts/intent_check.py
       - name: Check Keychain isolation across fresh processes with dummy values
+        if: steps.platform.outputs.runtime == 'yes'
         shell: bash
         run: |
           set -euo pipefail
@@ -39,8 +62,8 @@ jobs:
           for phase in write replace delete confirm; do
             "$probe" "$id" "$phase"
           done
-      - name: Archive the tested app and verify the extracted copy
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+      - name: Archive and verify the extracted copy
+        if: github.event_name == 'push'
         shell: bash
         run: |
           set -euo pipefail
@@ -51,20 +74,25 @@ jobs:
           shasum -a 256 -c SHA256SUMS
           ditto -x -k HarveyMacAI-arm64.zip "$RUNNER_TEMP/preview"
           codesign --verify --strict "$RUNNER_TEMP/preview/Harvey Mac AI.app"
+          python3 ../scripts/verify_intent.py "$RUNNER_TEMP/preview/Harvey Mac AI.app"
+          shasum -a 256 "$RUNNER_TEMP/preview/Harvey Mac AI.app/Contents/MacOS/HarveyMacAI"
           cmp "Harvey Mac AI.app/Contents/MacOS/HarveyMacAI" "$RUNNER_TEMP/preview/Harvey Mac AI.app/Contents/MacOS/HarveyMacAI"
       - name: Verify launch and live local inference in the extracted app
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        if: github.event_name == 'push' && steps.platform.outputs.runtime == 'yes'
         shell: bash
         run: |
           set -euo pipefail
           swift scripts/LaunchCheck.swift "$RUNNER_TEMP/preview/Harvey Mac AI.app"
           python3 scripts/local_model.py --preview
           cmp "dist/Harvey Mac AI.app/Contents/MacOS/HarveyMacAI" "$RUNNER_TEMP/preview/Harvey Mac AI.app/Contents/MacOS/HarveyMacAI"
+      - name: Discover the action and edit its parameter in Shortcuts on macOS 27.3+
+        if: steps.platform.outputs.runtime == 'yes'
+        run: python3 scripts/system_intent.py
       - name: Save the development preview
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: HarveyMacAI-arm64-preview
+          name: HarveyMacAI-arm64-${{ steps.platform.outputs.runtime == 'yes' && 'preview' || 'build-only' }}
           path: |
             dist/HarveyMacAI-arm64.zip
             dist/SHA256SUMS

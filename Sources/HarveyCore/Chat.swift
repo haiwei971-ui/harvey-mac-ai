@@ -35,14 +35,17 @@ public enum Chat {
         return answer
     }
 
-    public static func ask(_ model: Model, prompt: String, key: String? = nil) async throws -> String {
-        let request = try model.request(prompt: prompt, key: key)
+    public static func ask(_ model: Model, prompt: String, key: String? = nil,
+                           timeout: TimeInterval = 90) async throws -> String {
+        try Task.checkCancellation()
+        var request = try model.request(prompt: prompt, key: key)
+        request.timeoutInterval = min(request.timeoutInterval, timeout)
         let config = URLSessionConfiguration.ephemeral
         config.httpCookieStorage = nil
         config.httpShouldSetCookies = false
         config.urlCache = nil
         config.urlCredentialStorage = nil
-        config.timeoutIntervalForResource = 90
+        config.timeoutIntervalForResource = timeout
         if model.backend != .remote { config.connectionProxyDictionary = [:] }
         let session = URLSession(configuration: config, delegate: NoRedirects(), delegateQueue: nil)
         defer { session.invalidateAndCancel() }
@@ -62,7 +65,11 @@ public enum Chat {
             throw error
         } catch is CancellationError {
             throw CancellationError()
+        } catch let error as URLError where error.code == .timedOut {
+            try Task.checkCancellation()
+            throw HarveyError.timedOut
         } catch {
+            try Task.checkCancellation()
             // Never surface raw provider errors, headers, URLs or request bodies.
             throw HarveyError.network
         }

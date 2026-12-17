@@ -1,30 +1,38 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-swift build -c release --product HarveyMacAI
-bin_dir="$(swift build -c release --show-bin-path)"
+
+# Xcode runs the App Intents metadata processor and bundles both localizations.
+team="${HARVEY_TEAM_ID:-}"
+if [[ -n "$team" ]]; then
+  if ! [[ "$team" =~ ^[A-Z0-9]{10}$ ]]; then
+    echo "Expected a ten-character Apple development team ID" >&2
+    exit 64
+  fi
+  set -- "DEVELOPMENT_TEAM=$team" "CODE_SIGN_STYLE=Automatic" "CODE_SIGN_IDENTITY=Apple Development"
+else
+  set --
+fi
+xcodebuild -project Mac/HarveyMacAI.xcodeproj -scheme HarveyMenu \
+  -configuration Release -destination 'platform=macOS' \
+  -derivedDataPath "$PWD/.build/mac" "$@" build
+product=".build/mac/Build/Products/Release/Harvey Mac AI.app"
 app="dist/Harvey Mac AI.app"
-mkdir -p "$app/Contents/MacOS"
-install -m 755 "$bin_dir/HarveyMacAI" "$app/Contents/MacOS/HarveyMacAI"
-cat > "$app/Contents/Info.plist" <<'PLIST'
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-    <key>CFBundleIdentifier</key><string>io.github.haiwei971-ui.harvey-mac-ai</string>
-    <key>CFBundleExecutable</key><string>HarveyMacAI</string>
-    <key>CFBundleName</key><string>Harvey Mac AI</string>
-    <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleVersion</key><string>1</string>
-    <key>CFBundleShortVersionString</key><string>0.1.0</string>
-    <key>LSMinimumSystemVersion</key><string>13.0</string>
-    <key>LSUIElement</key><true/>
-    <key>NSAppTransportSecurity</key>
-    <dict><key>NSAllowsLocalNetworking</key><true/></dict>
-</dict>
-</plist>
-PLIST
-plutil -lint "$app/Contents/Info.plist"
-codesign --force --sign - "$app"
+mkdir -p dist
+plutil -lint "$product/Contents/Info.plist"
+codesign --verify --strict "$product"
+if [[ -n "$team" ]]; then
+  codesign -dv --verbose=4 "$product" 2>&1 | grep -Fx "TeamIdentifier=$team"
+else
+  echo "Ad hoc build. Native Shortcuts execution may be unavailable without a signing team."
+fi
+python3 scripts/verify_intent.py "$product"
+python3 scripts/check_deployment.py "$product"
+if [[ -e "$app" ]]; then
+  previous="$(mktemp -d dist/previous.XXXXXX)"
+  mv "$app" "$previous/"
+  echo "Previous app moved to $previous"
+fi
+ditto "$product" "$app"
 codesign --verify --strict "$app"
 printf 'Built %s\n' "$app"
