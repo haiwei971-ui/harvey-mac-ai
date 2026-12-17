@@ -1,5 +1,7 @@
 # 国行 Mac 自检与验收
 
+仅验收 **macOS 27.3 及以上**。运行 `sw_vers -productVersion` 确认设备版本。在记录中分开填写实际系统、应用签名类型、调用入口和测试结果。若使用临时签名，先验证兼容命令。系统原生调用还需使用开发团队签名的应用。
+
 先验证模型连接，再验证快捷指令，最后检查 Siri。这样可以区分模型、原生动作和语音入口的问题。应用本身不会判断机器的销售地区。
 
 ## 用菜单栏完成自检
@@ -59,6 +61,11 @@
 
 ## 自动验证范围
 
-[第一轮本机推理记录](https://github.com/haiwei971-ui/harvey-mac-ai/actions/runs/49958451503)在 GitHub 托管的 arm64 Mac 上实际启动 Ollama 0.40.23，载入 Qwen2.5 0.5B，并让应用命令行发出固定中文问题。回答含「水果」，随后停止服务再提问，确认退出码为 1 且没有答案。[钥匙串检查](https://github.com/haiwei971-ui/harvey-mac-ai/actions/runs/49958451636)在多个进程间验证临时测试项的读写、替换、按地址隔离和删除。
+以[当前主分支的工作流](https://github.com/haiwei971-ui/harvey-mac-ai/actions/workflows/macos.yml)为准。工作流记录系统和 SDK 版本，检查 Swift 包、Xcode、Info.plist 与 Mach-O 的最低版本均为 27.3，并验证签名完整性、动作数据与中英文资源。
 
-当前主分支的预览包在上传前会解压到临时目录，核对程序字节、签名与架构，并检查 AppKit 启动和本机推理。真实模型测试核验 Ollama 发行包和模型清单的 SHA-256，使用临时模型目录，关闭 Ollama 云功能。LM Studio 使用模拟服务测试。测试机无法确认国行销售地区、麦克风、Siri 对话或用户钥匙串授权界面。
+- `build-only` 表示测试机低于最低系统要求，只做交叉构建和静态检查。不能据此声称已运行应用或通过 Siri 验收。
+- `preview` 还需在合格系统上运行单元测试、模拟服务、超时、取消、钥匙串、AppKit 启动、解压后的应用调用 Ollama 以及动作搜索和参数编辑。模拟的 LM Studio 无法替代真实服务。系统调度和语音识别仍需另测。
+
+## 历史诊断
+
+此前开发版本在较早的测试系统上通过[直接调用本机模型的检查](https://github.com/haiwei971-ui/harvey-mac-ai/actions/runs/49960879569/job/153995557473)。另一次[系统调用诊断](https://github.com/haiwei971-ui/harvey-mac-ai/actions/runs/49963984717/job/154005797438)中，「快捷指令」能添加动作，执行时系统报告无法取得应用的团队标识。以上记录用于定位问题，不计入 macOS 27.3+ 验收。

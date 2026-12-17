@@ -25,7 +25,10 @@ jobs:
           set -euo pipefail
           target="arm64-apple-macosx27.3"
           xcrun swiftc -target "$target" -parse-as-library -enable-testing -emit-module -module-name HarveyCore Sources/HarveyCore/*.swift -emit-module-path "$RUNNER_TEMP/HarveyCore.swiftmodule"
-          xcrun swiftc -target "$target" -I "$RUNNER_TEMP" -typecheck Tests/HarveyCoreTests/*.swift
+          dev="$(xcrun --sdk macosx --show-sdk-platform-path)/Developer"
+          xcrun swiftc -target "$target" -I "$RUNNER_TEMP" -I "$dev/usr/lib" -F "$dev/Library/Frameworks" -typecheck Tests/HarveyCoreTests/*.swift
+          xcrun swiftc -target "$target" -I "$RUNNER_TEMP" -parse-as-library -typecheck Sources/HarveyMacAI/*.swift
+          xcrun swiftc -target "$target" -I "$dev/usr/lib" -F "$dev/Library/Frameworks" -D HARVEY_DISPOSABLE_MAC -typecheck Mac/UITests/*.swift
       - name: Run XCTest and check discovery
         if: steps.platform.outputs.runtime == 'yes'
         shell: bash
@@ -35,6 +38,11 @@ jobs:
           grep -Eq 'Executed [1-9][0-9]* tests?, with 0 failures' "$RUNNER_TEMP/harvey-tests.log"
       - name: Build and verify local app bundle
         run: bash scripts/build-app.sh
+      - name: Show available metadata tools on build failure
+        if: failure()
+        run: |
+          xcrun appintentsmetadataprocessor --help
+          xcrun swiftc -help-hidden | grep -E 'const-|const |emit-const'
       - name: Exercise Shortcuts command with local fixtures
         if: steps.platform.outputs.runtime == 'yes'
         run: python3 scripts/smoke.py

@@ -12,6 +12,8 @@ Harvey Mac AI is a development preview. Use synthetic input for testing.
 | API key | The remote mode uses a non-synchronizing Keychain item scoped to the normalized HTTPS base URL, including its path. Neither the App Intent nor the CLI accesses it. |
 | Settings | Model names and the last saved remote base URL are stored in user preferences. Keep secrets out of these fields. |
 
+**Copy command** writes the quoted application path and `--shortcut` to the general pasteboard. The command excludes the question, model name, answer and credentials. Recopy the command if the app moves.
+
 The app has no analytics client or conversation database. Questions and answers can remain in the panel until cleared. Use **Clear** after a session. The app uses ephemeral URL sessions, rejects HTTP redirects, limits inputs to 64 KiB and responses to 2 MiB, and does not display raw provider errors. A cancelled request may already have reached the provider.
 
 ## Local boundary
