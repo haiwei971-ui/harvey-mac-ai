@@ -1,5 +1,6 @@
 """Ask through Apple's out-of-process App Intents testing framework on a disposable Mac."""
-import subprocess\nfrom pathlib import Path
+import subprocess
+from pathlib import Path
 import threading
 from http.server import ThreadingHTTPServer
 
