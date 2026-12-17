@@ -19,6 +19,9 @@ jobs:
       - name: Check the macOS 27.3 runtime requirement
         id: platform
         run: bash scripts/platform.sh
+      - name: Run core unit tests in a separate host-only harness
+        if: steps.platform.outputs.runtime == 'no'
+        run: bash scripts/test-core.sh
       - name: Type-check tests for macOS 27.3 without launching the app
         if: steps.platform.outputs.runtime == 'no'
         run: |

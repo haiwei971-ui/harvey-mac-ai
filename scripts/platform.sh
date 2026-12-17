@@ -29,7 +29,7 @@ printf 'Host macOS %s | SDK %s | deployment 27.3 | runtime eligible %s\n' "$vers
 echo "runtime=$runtime" >> "$GITHUB_OUTPUT"
 if [[ "$runtime" == no ]]; then
   echo "::notice::Build only. This host cannot validate the macOS 27.3+ runtime."
-  echo "Compilation and archive checks only. No runtime, model, Shortcuts or Siri acceptance." >> "$GITHUB_STEP_SUMMARY"
+  echo "The app is cross-compiled only. Host-side library tests are separate from app, model, Shortcuts and Siri acceptance." >> "$GITHUB_STEP_SUMMARY"
 fi
 
 python3 - "$sdk" >> "$GITHUB_OUTPUT" <<'PYTHON'
