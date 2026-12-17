@@ -28,3 +28,26 @@ jobs:
         run: bash scripts/build-app.sh
       - name: Exercise Shortcuts command with local fixtures
         run: python3 scripts/smoke.py
+      - name: Archive the tested app and verify the extracted copy
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          lipo -verify_arch arm64 "Harvey Mac AI.app/Contents/MacOS/HarveyMacAI"
+          ditto -c -k --keepParent "Harvey Mac AI.app" HarveyMacAI-arm64.zip
+          shasum -a 256 HarveyMacAI-arm64.zip | tee SHA256SUMS
+          shasum -a 256 -c SHA256SUMS
+          ditto -x -k HarveyMacAI-arm64.zip "$RUNNER_TEMP/preview"
+          codesign --verify --strict "$RUNNER_TEMP/preview/Harvey Mac AI.app"
+          cmp "Harvey Mac AI.app/Contents/MacOS/HarveyMacAI" "$RUNNER_TEMP/preview/Harvey Mac AI.app/Contents/MacOS/HarveyMacAI"
+      - name: Save the development preview
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: HarveyMacAI-arm64-preview
+          path: |
+            dist/HarveyMacAI-arm64.zip
+            dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
