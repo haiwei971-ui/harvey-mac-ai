@@ -11,7 +11,9 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         guard Bundle.main.bundleIdentifier == "org.example.harvey-panel-check" else { exit(64) }
         let delegate = PanelCheck()
         let app = NSApplication.shared
-        app.setActivationPolicy(.accessory)
+        // Launch Services can focus a regular test host without a physical
+        // status-item click. Only the fixture uses this activation policy.
+        app.setActivationPolicy(.regular)
         app.delegate = delegate
         withExtendedLifetime(delegate) { app.run() }
     }
@@ -34,6 +36,21 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         try? await Task.sleep(for: .milliseconds(350))
     }
 
+    private func activateFixture(_ owner: PanelWindow, _ window: NSWindow) async {
+        if !NSApp.isActive {
+            let config = NSWorkspace.OpenConfiguration()
+            config.activates = true
+            _ = try? await NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: config)
+        }
+        for _ in 0..<12 {
+            if NSApp.isActive && window.isKeyWindow { break }
+            owner.showMainPanel()
+            await settle()
+        }
+        print("Fixture active=\(NSApp.isActive) key=\(window.isKeyWindow) visible=\(window.isVisible) " +
+              "canBecomeKey=\(window.canBecomeKeyWindow)")
+    }
+
     private func exercise() async {
         let defaults = UserDefaults.standard
         defaults.set("custom", forKey: "menu.provider")
@@ -45,6 +62,7 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         owner.showMainPanel()
         await settle()
         guard let first = owner.window else { exit(2) }
+        await activateFixture(owner, first)
         require(NSApp.isActive && first.isKeyWindow, "the probe never gained keyboard focus")
         require(first.isVisible && !first.hidesOnDeactivate && !first.isRestorable, "window attributes")
         require(draft.modelName == "saved-model", "read saved model")
@@ -94,8 +112,9 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         require(first.isVisible && draft.secret == "fixture-never-save", "lost draft in background")
         owner.showMainPanel()
         await settle()
-        require(owner.window === first && draft.address == "https://custom.invalid/v1" &&
-                draft.modelName == "fixture-name" && draft.secret == "fixture-never-save", "lost draft returning")
+        await activateFixture(owner, first)
+        require(first.isKeyWindow && NSApp.isActive && owner.window === first &&
+                draft.address == "https://custom.invalid/v1" && draft.modelName == "fixture-name" && draft.secret == "fixture-never-save", "lost draft returning")
         print("PASS background switch to Finder kept the same visible form and all three entries")
         draft.address = "https://custom.invalid/v2"
         require(draft.secret.isEmpty, "key leaked across API paths")

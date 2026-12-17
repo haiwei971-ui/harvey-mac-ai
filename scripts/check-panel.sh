@@ -18,7 +18,7 @@ import plistlib, sys
 with open(sys.argv[1], "wb") as out:
     plistlib.dump(dict(CFBundleIdentifier="org.example.harvey-panel-check",
                        CFBundleExecutable="HarveyPanelCheck", CFBundleName="HarveyPanelCheck",
-                       CFBundlePackageType="APPL", LSUIElement=True), out)
+                       CFBundlePackageType="APPL"), out)
 PYTHON
 xcrun swiftc -parse-as-library -I "$work" "$work/core.o" scripts/PanelCheck.swift \
     "$ui"/{PanelWindow,Panel,Provider,APICommandRow,Language,Keychain,AskLocalModelIntent}.swift \
