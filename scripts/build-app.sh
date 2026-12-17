@@ -27,6 +27,7 @@ else
   echo "Ad hoc build. Native Shortcuts execution may be unavailable without a signing team."
 fi
 python3 scripts/verify_intent.py "$product"
+python3 scripts/check_deployment.py "$product"
 if [[ -e "$app" ]]; then
   previous="$(mktemp -d dist/previous.XXXXXX)"
   mv "$app" "$previous/"

@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "HarveyMacAI",
-    platforms: [.macOS(.v13)],
+    platforms: [.macOS("27.3")],
     products: [.library(name: "HarveyCore", targets: ["HarveyCore"]),
                .executable(name: "HarveyMacAI", targets: ["HarveyMacAI"])],
     targets: [

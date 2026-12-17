@@ -47,7 +47,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				GENERATE_INFOPLIST_FILE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MACOSX_DEPLOYMENT_TARGET = 27.3;
 				PRODUCT_BUNDLE_IDENTIFIER = "io.github.haiwei971-ui.harvey-mac-ai.uitests";
 				PRODUCT_NAME = HarveyUITests;
 				TEST_TARGET_NAME = HarveyMenu;
@@ -60,7 +60,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				GENERATE_INFOPLIST_FILE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MACOSX_DEPLOYMENT_TARGET = 27.3;
 				PRODUCT_BUNDLE_IDENTIFIER = "io.github.haiwei971-ui.harvey-mac-ai.uitests";
 				PRODUCT_NAME = HarveyUITests;
 				TEST_TARGET_NAME = HarveyMenu;
@@ -147,12 +147,12 @@
 		};
 		A10000000000000000000013 = {
 			isa = XCBuildConfiguration;
-			buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; ONLY_ACTIVE_ARCH = YES; SDKROOT = macosx; MACOSX_DEPLOYMENT_TARGET = 13.0; SWIFT_VERSION = 5.0; SWIFT_OPTIMIZATION_LEVEL = "-Onone";};
+			buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; ONLY_ACTIVE_ARCH = YES; SDKROOT = macosx; MACOSX_DEPLOYMENT_TARGET = 27.3; SWIFT_VERSION = 5.0; SWIFT_OPTIMIZATION_LEVEL = "-Onone";};
 			name = Debug;
 		};
 		A10000000000000000000014 = {
 			isa = XCBuildConfiguration;
-			buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; ONLY_ACTIVE_ARCH = YES; SDKROOT = macosx; MACOSX_DEPLOYMENT_TARGET = 13.0; SWIFT_VERSION = 5.0; SWIFT_COMPILATION_MODE = wholemodule;};
+			buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; ONLY_ACTIVE_ARCH = YES; SDKROOT = macosx; MACOSX_DEPLOYMENT_TARGET = 27.3; SWIFT_VERSION = 5.0; SWIFT_COMPILATION_MODE = wholemodule;};
 			name = Release;
 		};
 		A10000000000000000000017 = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = App.xcconfig; sourceTree = "<group>";};
