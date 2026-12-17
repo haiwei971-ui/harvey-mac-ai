@@ -1,0 +1,176 @@
+import SwiftUI
+import AppKit
+import HarveyCore
+
+struct Panel: View {
+    @State private var backend = Backend.ollama
+    @AppStorage("ollama.model") private var ollamaName = ""
+    @AppStorage("studio.model") private var studioName = ""
+    @AppStorage("remote.model") private var remoteName = ""
+    @AppStorage("remote.base") private var savedBase = ""
+    @State private var address = ""
+    @State private var secret = ""
+    @State private var prompt = ""
+    @State private var answer = ""
+    @State private var status = ""
+    @State private var job: Task<Void, Never>?
+    @State private var confirmRemoval = false
+
+    private var modelName: Binding<String> {
+        switch backend {
+        case .ollama: return $ollamaName
+        case .studio: return $studioName
+        case .remote: return $remoteName
+        }
+    }
+
+    private var destination: String {
+        backend.localBase ?? (try? Model.remoteURL(address))?.absoluteString
+            ?? ui("Invalid HTTPS address", "HTTPS 地址无效")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Label("Harvey Mac AI", systemImage: "sparkles").font(.headline)
+                Spacer()
+                Button(ui("Quit", "退出")) { NSApplication.shared.terminate(nil) }
+                    .buttonStyle(.plain).foregroundStyle(.secondary)
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                Picker(ui("Provider", "服务"), selection: $backend) {
+                    Text("Ollama").tag(Backend.ollama)
+                    Text("LM Studio").tag(Backend.studio)
+                    Text(ui("Remote", "远程 API")).tag(Backend.remote)
+                }
+                .labelsHidden().pickerStyle(.segmented)
+                .onChange(of: backend) { _ in
+                    clear()
+                    secret = ""
+                    address = savedBase
+                }
+                if backend == .remote { credentials }
+                TextField(ui("Model ID", "模型标识"), text: modelName)
+                    .textFieldStyle(.roundedBorder)
+                    .onChange(of: modelName.wrappedValue) { _ in
+                        answer = ""
+                        status = ""
+                    }
+                Label(destination, systemImage: backend == .remote ? "network" : "desktopcomputer")
+                    .font(.caption.monospaced()).textSelection(.enabled)
+                    .foregroundStyle(backend == .remote ? Color.orange : Color.secondary)
+                Text(backend == .remote
+                     ? ui("Your question goes to this service.", "问题将发送给上述远程服务。")
+                     : ui("Use a downloaded model. The local server controls any onward routing.",
+                          "请选择已下载的模型。本机服务仍可能自行转发请求。"))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            .disabled(job != nil)
+            Divider()
+            Text(ui("Question", "提问")).font(.subheadline.weight(.semibold))
+            TextEditor(text: $prompt)
+                .font(.body).frame(height: 66).padding(5)
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.3)))
+                .disabled(job != nil)
+            HStack {
+                if job != nil {
+                    ProgressView().controlSize(.small)
+                    Button(ui("Cancel", "取消")) { job?.cancel() }
+                } else {
+                    Button(ui("Test", "测试连接")) { send(test: true) }
+                        .help(ui("Send only a fixed test prompt.", "仅发送固定测试语句。"))
+                        .disabled(!secret.isEmpty)
+                    Button(ui("Clear", "清空")) { clear() }
+                    Spacer()
+                    Button(backend == .remote ? ui("Send remotely", "发送到远程") : ui("Ask", "提问")) {
+                        send(test: false)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !secret.isEmpty)
+                }
+            }
+            if !status.isEmpty {
+                Text(status).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
+            }
+            if !answer.isEmpty {
+                Divider()
+                ScrollView {
+                    Text(verbatim: answer).textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }.frame(maxHeight: 150)
+            }
+        }
+        .padding(18).frame(width: 406)
+        .onDisappear { secret = "" }
+    }
+
+    private var credentials: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            TextField("https://example.com/v1", text: $address)
+                .onChange(of: address) { _ in
+                    clear()
+                    secret = ""
+                }
+            SecureField(ui("New API key", "新 API 密钥"), text: $secret)
+            HStack {
+                Button(ui("Save key", "保存到钥匙串")) { changeKey(remove: false) }
+                    .disabled(secret.isEmpty)
+                Button(ui("Remove key", "移除密钥"), role: .destructive) { confirmRemoval = true }
+                    .confirmationDialog(ui("Remove the key for this address?", "移除此地址的密钥？"),
+                                        isPresented: $confirmRemoval, titleVisibility: .visible) {
+                        Button(ui("Remove", "移除"), role: .destructive) { changeKey(remove: true) }
+                    } message: { Text(destination) }
+            }
+        }.textFieldStyle(.roundedBorder)
+    }
+
+    private func changeKey(remove: Bool) {
+        do {
+            let base = try Model.remoteURL(address)
+            if remove {
+                try Keychain.remove(for: base)
+                if savedBase == base.absoluteString { savedBase = "" }
+                status = ui("Key removed.", "密钥已移除。")
+            } else {
+                // Reuse the transport's validation before persisting the secret.
+                let check = try Model(backend: .remote, name: "validation", remoteBase: address)
+                _ = try check.request(prompt: "validation", key: secret)
+                try Keychain.save(secret, for: base)
+                savedBase = base.absoluteString
+                status = ui("Saved to Keychain.", "已保存到钥匙串。")
+            }
+            secret = ""
+        } catch { status = explain(error) }
+    }
+
+    private func clear() {
+        prompt = ""
+        answer = ""
+        status = ""
+    }
+
+    private func send(test: Bool) {
+        guard job == nil else { return }
+        answer = ""
+        status = ""
+        let question = test ? "Reply with OK." : prompt
+        do {
+            let model = try Model(backend: backend, name: modelName.wrappedValue, remoteBase: address)
+            let key = model.backend == .remote ? try Keychain.read(for: model.base) : nil
+            job = Task { @MainActor in
+                defer { job = nil }
+                do {
+                    let text = try await Chat.ask(model, prompt: question, key: key)
+                    try Task.checkCancellation()
+                    if test {
+                        status = ui("Model returned text.", "模型已返回文本。")
+                    } else {
+                        answer = text
+                    }
+                } catch {
+                    status = Task.isCancelled ? ui("Cancelled.", "已取消。") : explain(error)
+                }
+            }
+        } catch { status = explain(error) }
+    }
+}

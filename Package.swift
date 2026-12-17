@@ -1,0 +1,13 @@
+// swift-tools-version: 5.9
+import PackageDescription
+
+let package = Package(
+    name: "HarveyMacAI",
+    platforms: [.macOS(.v13)],
+    products: [.executable(name: "HarveyMacAI", targets: ["HarveyMacAI"])],
+    targets: [
+        .target(name: "HarveyCore"),
+        .executableTarget(name: "HarveyMacAI", dependencies: ["HarveyCore"]),
+        .testTarget(name: "HarveyCoreTests", dependencies: ["HarveyCore"])
+    ]
+)

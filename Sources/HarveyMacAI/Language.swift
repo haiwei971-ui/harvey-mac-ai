@@ -1,0 +1,31 @@
+import Foundation
+import HarveyCore
+
+func ui(_ en: String, _ zh: String) -> String {
+    Locale.preferredLanguages.first?.hasPrefix("zh") == true ? zh : en
+}
+
+func explain(_ error: Error) -> String {
+    if let issue = error as? Keychain.Problem {
+        switch issue {
+        case .missing: return ui("Save an API key for this URL first.", "请先为此地址保存 API 密钥。")
+        case .access: return ui("Check Keychain access.", "请检查钥匙串访问权限。")
+        }
+    }
+    guard let issue = error as? HarveyError else {
+        return ui("The request could not finish.", "请求未完成。")
+    }
+    switch issue {
+    case .missingModel: return ui("Enter a model ID.", "请填写模型标识。")
+    case .badEndpoint: return ui("Enter an HTTPS base URL without secrets or query parameters.",
+                                 "请填写 HTTPS 基础地址，不含密钥或查询参数。")
+    case .badPrompt: return ui("Enter 1–65,536 bytes of text.", "请输入 1 至 65,536 字节的文本。")
+    case .cloudModel: return ui("Choose a downloaded Ollama model.", "请选择已下载的 Ollama 模型。")
+    case .invalidKey: return ui("Check the API key format.", "请检查 API 密钥格式。")
+    case .network: return ui("Check the model server and connection.", "请检查模型服务和网络连接。")
+    case .redirect: return ui("Redirect blocked. Check the base URL.", "已阻止重定向，请检查基础地址。")
+    case .malformed: return ui("No readable text in the answer.", "返回结果没有可读文本。")
+    case .tooLarge: return ui("Response exceeds 2 MiB.", "响应超过 2 MiB。")
+    case .http(let status): return ui("Server returned HTTP \(status).", "服务返回 HTTP \(status)。")
+    }
+}
