@@ -184,9 +184,11 @@ struct Panel: View {
                 }.frame(height: 150)
             }
         }
-        .onDisappear {
-            job?.cancel()
-            expiry?.cancel()
+        .onReceive(draft.didClose) {
+            clear()
+            confirmPreset = false
+            confirmRemoval = false
+            confirmDevice = false
         }
     }
 

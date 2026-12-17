@@ -1,7 +1,7 @@
 name: macOS
 on:
   push:
-    branches: [main, feature/selection-and-chat, fix/api-window]
+    branches: [main, feature/selection-and-chat, fix/api-window, fix/window-lifecycle]
   pull_request:
   workflow_dispatch:
 
@@ -112,6 +112,18 @@ jobs:
       - run: bash scripts/platform.sh
       - name: Exercise the form on an isolated desktop with dummy data
         run: bash scripts/check-panel.sh
+
+  drag:
+    name: Finder drag on an isolated desktop
+    runs-on: xcode-27
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: bash scripts/platform.sh
+      - name: Drag a window and move disposable files after closing and quitting
+        run: python3 scripts/check-drag.py
 
   gemma-adapter:
     name: Gemma 3 backend only
