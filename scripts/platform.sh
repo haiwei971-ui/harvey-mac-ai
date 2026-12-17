@@ -2,10 +2,18 @@
 # Source from CI. Keep the deployment target fixed even when the hosted OS lags.
 set -euo pipefail
 version="$(sw_vers -productVersion)"
-if [[ -d /Applications/Xcode_27.3.app/Contents/Developer ]]; then
-  export DEVELOPER_DIR="/Applications/Xcode_27.3.app/Contents/Developer"
-  echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
-fi
+export DEVELOPER_DIR="$(python3 - <<'PYTHON'
+import re
+from pathlib import Path
+choices = []
+for item in Path('/Applications').glob('Xcode_*.app'):
+    match = re.fullmatch(r"Xcode_(\d+(?:\.\d+){1,2})\.app", item.name)
+    if match and (item / 'Contents' / 'Developer').is_dir():
+        choices.append((tuple(map(int, match.group(1).split('.'))), item))
+print(max(choices)[1] / 'Contents' / 'Developer' if choices else '/Applications/Xcode.app/Contents/Developer')
+PYTHON
+)"
+echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
 sdk="$(xcrun --sdk macosx --show-sdk-version)"
 xcodebuild -version
 echo "Available toolchains"

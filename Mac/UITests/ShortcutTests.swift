@@ -40,23 +40,11 @@ final class ShortcutTests: XCTestCase {
         question.click()
         shortcuts.typeText("local test")
         shortcuts.typeKey(.return, modifierFlags: [])
+        let edited = shortcuts.buttons.matching(NSPredicate(
+            format: "label CONTAINS %@ AND value == %@", "Question", "local test"
+        )).firstMatch
+        XCTAssertTrue(edited.waitForExistence(timeout: 5))
         print("PASS added the action and edited the Question parameter")
-        if #available(macOS 27, *) {
-            print("Discovery only on macOS 27. Full execution requires a signing team.")
-            return
-        }
-        let run = shortcuts.buttons["Run"].firstMatch
-        XCTAssertTrue(run.waitForExistence(timeout: 6))
-        run.click()
-        Thread.sleep(forTimeInterval: 3)
-        if shortcuts.sheets.firstMatch.exists {
-            for item in shortcuts.sheets.staticTexts.allElementsBoundByIndex {
-                print("Shortcuts message", item.value as? String ?? item.label)
-            }
-            XCTFail("Shortcuts presented a sheet while executing the action")
-            return
-        }
-        print(shortcuts.debugDescription.prefix(3400))
     }
     #endif
 }

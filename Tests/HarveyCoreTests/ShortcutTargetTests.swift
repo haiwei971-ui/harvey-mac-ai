@@ -34,6 +34,12 @@ final class ShortcutTargetTests: XCTestCase {
         XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
     }
 
+    func testCommandQuotesPathsAndDoesNotEmbedTheQuestion() {
+        let path = "/Users/A's Mac/$(echo hi)/HarveyMacAI"
+        XCTAssertEqual(ShortcutTarget.shellCommand(executable: path),
+                       #"'/Users/A'\''s Mac/$(echo hi)/HarveyMacAI' --shortcut"#)
+    }
+
     func testCancelledActionDoesNotSubmitQuestion() async throws {
         let target = try ShortcutTarget(backend: .ollama, name: "demo")
         let task = Task {

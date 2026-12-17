@@ -5,7 +5,7 @@ import HarveyCore
 struct AskLocalModelIntent: AppIntent {
     static var title: LocalizedStringResource = "Ask Local Model"
     static var description = IntentDescription("Send one question to the local model selected for Siri in Harvey Mac AI.")
-    static var openAppWhenRun: Bool = false
+    static var supportedModes: IntentModes { .background }
 
     @Parameter(title: "Question", requestValueDialog: "What would you like to ask?")
     var question: String

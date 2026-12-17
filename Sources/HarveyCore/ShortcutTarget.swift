@@ -28,6 +28,12 @@ public struct ShortcutTarget: Sendable {
         return String(decoding: data, as: UTF8.self)
     }
 
+    /// Only the path and a constant option reach the shell. Prompts stay on stdin.
+    public static func shellCommand(executable: String) -> String {
+        let escaped = executable.replacingOccurrences(of: "'", with: "'\\''")
+        return "'\(escaped)' --shortcut"
+    }
+
     public func ask(_ question: String) async throws -> String {
         try Task.checkCancellation()
         let answer = try await Chat.ask(model, prompt: question, timeout: 20)
