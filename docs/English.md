@@ -12,6 +12,12 @@ Start with **DeepSeek**. Check `https://api.deepseek.com` and choose `deepseek-f
 
 For an optional local comparison, run `ollama pull gemma3:1b` with Ollama running. In the menu select Ollama, then choose **China Mac** on a Mac purchased in mainland China. Confirm the purchase region yourself. The check requires a running macOS 27.3 or newer system, a fixed Chinese answer term, and the expected resident Gemma 3 model family and digest. It does not verify Siri or identify the device by serial number. Select any supported model for ordinary questions.
 
+## Set up a custom API
+
+Click the menu bar bubble to open the settings and chat window. Under **Custom API**, **Use OpenAI** fills in `https://api.openai.com/v1` and `gpt-5.4-mini` without sending a request. You can edit both fields. Paste your API key in **New API key**, then choose **Save key**.
+
+Switch to another app to copy a value and return via the bubble. The same window retains your entries. Closing it discards the unsaved key. The draft URL and model stay available until you quit.
+
 ## Build from source
 
 The app targets macOS 27.3 and later. Use full Xcode with the macOS 27.3 SDK or newer. The Xcode build packages the App Intents metadata and localizations.

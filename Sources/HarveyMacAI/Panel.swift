@@ -181,7 +181,7 @@ struct Panel: View {
                 ScrollView {
                     Text(verbatim: answer).textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                }.frame(maxHeight: 150)
+                }.frame(height: 150)
             }
         }
         .onDisappear {

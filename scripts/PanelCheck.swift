@@ -8,7 +8,7 @@ import HarveyCore
 @MainActor
 final class PanelCheck: NSObject, NSApplicationDelegate {
     static func main() {
-        guard ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] == "github-hosted" else { exit(64) }
+        guard Bundle.main.bundleIdentifier == "org.example.harvey-panel-check" else { exit(64) }
         let delegate = PanelCheck()
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
@@ -45,6 +45,7 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         owner.showMainPanel()
         await settle()
         guard let first = owner.window else { exit(2) }
+        require(NSApp.isActive && first.isKeyWindow, "the probe never gained keyboard focus")
         require(first.isVisible && !first.hidesOnDeactivate && !first.isRestorable, "window attributes")
         require(draft.modelName == "saved-model", "read saved model")
 
@@ -54,7 +55,7 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         draft.address = "https://custom.invalid/v1"
         other.makeKeyAndOrderFront(nil)
         await settle()
-        require(first.isVisible && !first.isKeyWindow, "losing focus dismissed the form")
+        require(first.isVisible && !first.isKeyWindow && other.isKeyWindow, "losing focus dismissed the form")
         owner.showMainPanel()
         require(owner.window === first && draft.address == "https://custom.invalid/v1", "address was reset")
         draft.modelName = "fixture-name"
@@ -73,18 +74,29 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
                 "secret written to preferences")
         print("PASS panel retained URL, model and masked key across focus changes with one window")
 
-        // A different app is optional on stripped-down hosted images.
-        if let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first,
-           NSApp.isActive, finder.activate(options: []) {
-            await settle()
-            if !NSApp.isActive {
-                require(first.isVisible && draft.secret == "fixture-never-save", "lost draft in background")
-                owner.showMainPanel()
+        // Reproduce leaving the app to copy the next value. Require a real
+        // foreground transition, rather than relying only on window flags.
+        let workspace = NSWorkspace.shared
+        guard let finderURL = workspace.urlForApplication(withBundleIdentifier: "com.apple.finder") else { exit(3) }
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = true
+        do {
+            let finder = try await workspace.openApplication(at: finderURL, configuration: configuration)
+            for _ in 0..<12 {
+                if finder.isActive && !NSApp.isActive { break }
                 await settle()
-                require(owner.window === first && draft.secret == "fixture-never-save", "lost draft returning")
-                print("PASS panel retained credentials while Finder was frontmost")
             }
+            require(finder.isActive && !NSApp.isActive, "could not switch to Finder")
+        } catch {
+            require(false, "could not activate Finder")
         }
+        await settle()
+        require(first.isVisible && draft.secret == "fixture-never-save", "lost draft in background")
+        owner.showMainPanel()
+        await settle()
+        require(owner.window === first && draft.address == "https://custom.invalid/v1" &&
+                draft.modelName == "fixture-name" && draft.secret == "fixture-never-save", "lost draft returning")
+        print("PASS background switch to Finder kept the same visible form and all three entries")
         draft.address = "https://custom.invalid/v2"
         require(draft.secret.isEmpty, "key leaked across API paths")
         draft.secret = "fixture-second"
