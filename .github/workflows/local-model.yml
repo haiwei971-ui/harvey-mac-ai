@@ -1,0 +1,27 @@
+name: Local model
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/local-model.yml
+      - scripts/local_model.py
+      - scripts/build-app.sh
+      - Package.swift
+      - Sources/**
+
+permissions:
+  contents: read
+
+jobs:
+  inference:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Build the menu app
+        run: bash scripts/build-app.sh
+      - name: Verify an actual Chinese reply and failure after shutdown
+        run: python3 scripts/local_model.py

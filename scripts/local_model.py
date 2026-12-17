@@ -1,0 +1,107 @@
+"""CI only. Exercise the shipped CLI with a real, disposable Ollama and Qwen."""
+import hashlib
+import json
+import os
+import platform
+import re
+import socket
+import subprocess
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+
+VERSION = "0.40.23"
+SHA256 = "db9a87f4340ab65a2231d728f15a44cb63532c6882994dc3bdb16469e53093ed"
+URL = f"https://github.com/ollama/ollama/releases/download/v{VERSION}/ollama-darwin.tgz"
+MODEL = "qwen2.5:0.5b"
+MODEL_ID = "a8b0c5157701"
+ADDRESS = ("127.0.0.1", 11434)
+APP = Path("dist/Harvey Mac AI.app/Contents/MacOS/HarveyMacAI").resolve()
+PROMPT = "请用中文回答：苹果和香蕉都属于哪类食物？只用两个汉字回答。"
+HTTP = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def require(condition, detail):
+    if not condition:
+        raise RuntimeError(detail)
+
+
+def api(method):
+    url = f"http://127.0.0.1:11434/api/{method}"
+    with HTTP.open(url, timeout=3) as response:
+        return json.load(response)
+
+
+def is_down():
+    with socket.socket() as probe:
+        probe.settimeout(1)
+        return probe.connect_ex(ADDRESS) != 0
+
+
+def ask():
+    return subprocess.run([str(APP), "--ask", "ollama", MODEL], input=PROMPT.encode(),
+                          capture_output=True, timeout=100, check=False)
+
+
+def test(root):
+    archive = root / "ollama.tgz"
+    subprocess.run(["curl", "-fsSL", "--proto", "=https", "--proto-redir", "=https",
+                    "--max-time", "240", "--retry", "2", "-o", str(archive), URL], check=True)
+    require(hashlib.sha256(archive.read_bytes()).hexdigest() == SHA256, "Ollama checksum mismatch")
+    subprocess.run(["tar", "-xzf", archive, "-C", root], check=True)
+    binary = root / "ollama"
+    require(binary.is_file(), "CLI absent from release")
+    # Use a throwaway HOME and model directory. No user config, keys or cloud login.
+    env = {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": str(root),
+           "OLLAMA_HOST": "127.0.0.1:11434", "OLLAMA_MODELS": str(root / "models"),
+           "OLLAMA_NO_CLOUD": "1", "OLLAMA_NUM_PARALLEL": "1", "OLLAMA_CONTEXT_LENGTH": "2048"}
+    require(is_down(), "another server already occupies port 11434")
+    print(f"macOS {platform.mac_ver()[0]} {platform.machine()} | Ollama {VERSION} checksum OK", flush=True)
+    with (root / "server.log").open("wb") as log:
+        proc = subprocess.Popen([binary, "serve"], env=env, cwd=root, stdout=log, stderr=log)
+        try:
+            for _ in range(100):
+                require(proc.poll() is None, "Ollama exited during startup")
+                if not is_down():
+                    break
+                time.sleep(0.2)
+            require(api("version")["version"] == VERSION, "unexpected server version")
+            pull = subprocess.run([binary, "pull", MODEL], env=env, cwd=root, timeout=360,
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            if pull.returncode:
+                # Avoid logging signed blob URLs from registry failures.
+                hint = re.findall(rb"(?:[0-9]{3} (?:Forbidden|Not Found|Unauthorized|Too Many Requests)|timeout|EOF|connection refused)", pull.stderr)
+                raise RuntimeError(f"model pull failed with exit {pull.returncode}, signals {hint[-3:]}")
+            digests = [m["digest"] for m in api("tags")["models"] if m["name"] == MODEL]
+            require(len(digests) == 1 and digests[0].startswith(MODEL_ID), "unexpected model revision")
+            print(f"Local model {MODEL} digest {digests[0]}", flush=True)
+            started = time.monotonic()
+            result = ask()
+            elapsed = time.monotonic() - started
+            require(result.returncode == 0, f"CLI failed: {result.stderr.decode()[:160]}")
+            text = result.stdout.decode().strip()
+            require(re.search(r"[\u4e00-\u9fff]", text), "no Chinese characters in answer")
+            require(any(m["digest"] == digests[0] for m in api("ps")["models"]), "model not resident")
+            print(f"PASS local inference, Han text received, {elapsed:.2f}s, expected term present: {'水果' in text}")
+        finally:
+            if proc.poll() is None:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait()
+    require(is_down(), "Ollama still reachable")
+    failure = ask()
+    require(failure.returncode == 1 and not failure.stdout and failure.stderr,
+            "server-down test expected exit 1 and no answer")
+    print("PASS after actual Ollama shutdown: exit 1, no answer")
+
+
+if __name__ == "__main__":
+    require(os.getenv("GITHUB_ACTIONS") == "true" and os.getenv("RUNNER_ENVIRONMENT") == "github-hosted",
+            "Use an ephemeral GitHub-hosted runner")
+    require(platform.system() == "Darwin" and platform.machine() == "arm64", "expected an arm64 Mac")
+    with tempfile.TemporaryDirectory() as directory:
+        test(Path(directory))
