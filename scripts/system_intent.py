@@ -1,4 +1,5 @@
 """Look up and invoke the app in the Shortcuts editor on a disposable Mac."""
+import platform
 import subprocess
 from pathlib import Path
 import threading
@@ -33,12 +34,8 @@ def test():
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=120)
             print(result.stdout)
             if result.returncode:
-                predicate = ('(process IN {"linkd", "appintentsd", "HarveyMacAI", "intentsd"} '
-                             'OR subsystem BEGINSWITH "com.apple.AppIntents") AND '
-                             '(eventMessage CONTAINS[c] "harvey" OR eventMessage CONTAINS[c] "AskLocalModel" '
-                             'OR eventMessage CONTAINS[c] "signing" OR eventMessage CONTAINS[c] "permission" '
-                             'OR eventMessage CONTAINS[c] "team" OR eventMessage CONTAINS[c] "denied" '
-                             'OR eventMessage CONTAINS[c] "entitlement")')
+                predicate = ('process == "linkd" AND (eventMessage CONTAINS[c] "teamId" '
+                             'OR eventMessage CONTAINS[c] "harvey-mac-ai")')
                 log = subprocess.run(["/usr/bin/log", "show", "--last", "60s", "--style", "compact",
                                       "--info", "--predicate", predicate],
                                      capture_output=True, text=True, timeout=25)
@@ -47,6 +44,12 @@ def test():
             result.check_returncode()
             require("PASS Shortcuts action picker discovered Ask Local Model" in result.stdout,
                     "the test must run and find the action, skips will not be accepted")
+            require("PASS added the action and edited the Question parameter" in result.stdout,
+                    "the editor did not insert the action")
+            if int(platform.mac_ver()[0].split(".")[0]) >= 27:
+                require(not server.seen, "editing an action should not submit a query")
+                print("PASS discovery and parameter editing only. Native runtime not tested on this ad hoc build.")
+                return
             expected = ("/v1/chat/completions", None, {
                 "model": "system-check", "stream": False,
                 "messages": [{"role": "user", "content": "local test"}]})
