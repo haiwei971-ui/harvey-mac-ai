@@ -17,7 +17,7 @@ def test():
         thread.start()
         try:
             subprocess.run(["xcodebuild", "test", "-project", "Mac/HarveyMacAI.xcodeproj",
-                            "-scheme", "HarveyMenu", "-destination", "platform=macOS",
+                            "-scheme", "HarveyMenu", "-destination", "platform=macOS,arch=arm64",
                             "-derivedDataPath", ".build/system", "-parallel-testing-enabled", "NO",
                             "-only-testing:HarveyUITests/ShortcutTests/testDiscoverAndAskAfterRelaunch"],
                            check=True, timeout=360)
