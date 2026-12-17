@@ -49,7 +49,11 @@ public enum Chat {
         try await send(selection.request(for: model), local: true)
     }
 
-    private static func send(_ payload: URLRequest, local: Bool, timeout: TimeInterval = 90) async throws -> String {
+    public static func processRemotely(_ selection: Selection, with model: Model, key: String) async throws -> String {
+        try await send(selection.remoteRequest(for: model, key: key), local: false)
+    }
+
+    static func send(_ payload: URLRequest, local: Bool, timeout: TimeInterval = 90) async throws -> String {
         try decode(await load(payload, local: local, timeout: timeout))
     }
 

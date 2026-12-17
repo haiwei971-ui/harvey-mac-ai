@@ -66,12 +66,13 @@ final class SelectionRun: ObservableObject {
     }
 
     func submit(_ text: String, operation: TextOperation, language: OutputLanguage,
-                backend: Backend, modelID: String) {
+                model: Model, confirmRemote: Bool = false) {
         guard !busy else { return }
         reset()
         do {
             let selection = try Selection(text: text, operation: operation, language: language)
-            let model = try Model(backend: backend, name: modelID)
+            guard (model.backend == .remote) == confirmRemote else { throw HarveyError.badEndpoint }
+            let key = confirmRemote ? try Keychain.read(for: model.base) : nil
             let token = UUID()
             active = token
             busy = true
@@ -84,7 +85,12 @@ final class SelectionRun: ObservableObject {
                     }
                 }
                 do {
-                    let answer = try await Chat.process(selection, with: model)
+                    let answer: String
+                    if let key {
+                        answer = try await Chat.processRemotely(selection, with: model, key: key)
+                    } else {
+                        answer = try await Chat.process(selection, with: model)
+                    }
                     try Task.checkCancellation()
                     if self?.active == token { self?.result = answer }
                 } catch {

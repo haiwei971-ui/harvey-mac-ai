@@ -13,9 +13,10 @@ enum Launcher {
             return
         }
         guard args == ["--shortcut"] ||
+                (args.count == 2 && args[0] == "--ask-api" && args[1].utf8.count == 64) ||
                 (args.count == 3 && ["--ask", "--check"].contains(args[0])
                  && Backend(rawValue: args[1])?.localBase != nil) else {
-            fail("Usage: HarveyMacAI --shortcut | --ask|--check ollama|lm-studio MODEL", 64)
+            fail("Usage: HarveyMacAI --shortcut | --ask-api BINDING | --ask|--check ollama|lm-studio MODEL", 64)
         }
         Task.detached {
             do {
@@ -35,7 +36,12 @@ enum Launcher {
                     throw HarveyError.badPrompt
                 }
                 let answer: String
-                if args == ["--shortcut"] {
+                if args[0] == "--ask-api" {
+                    let saved = UserDefaults.standard.string(forKey: APIShortcut.key) ?? ""
+                    let model = try APIShortcut.resolve(saved: saved, fingerprint: args[1])
+                    let key = try Keychain.read(for: model.base)
+                    answer = try await Chat.ask(model, prompt: prompt, key: key)
+                } else if args == ["--shortcut"] {
                     // Exercise the compiled intent directly, without Siri or a Shortcuts workflow.
                     let intent = AskLocalModelIntent()
                     intent.question = prompt

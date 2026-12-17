@@ -40,7 +40,17 @@ public struct Selection: Sendable {
 
     public func request(for model: Model) throws -> URLRequest {
         guard model.backend.localBase != nil else { throw HarveyError.badEndpoint }
-        return try model.build(prompt: text, key: nil, previous: [
+        return try build(model, key: nil)
+    }
+
+    func remoteRequest(for model: Model, key: String) throws -> URLRequest {
+        guard model.backend == .remote else { throw HarveyError.badEndpoint }
+        guard !key.isEmpty else { throw HarveyError.invalidKey }
+        return try build(model, key: key)
+    }
+
+    private func build(_ model: Model, key: String?) throws -> URLRequest {
+        return try model.build(prompt: text, key: key, previous: [
             ["role": "system", "content": instruction]
         ], preserveSpacing: true)
     }

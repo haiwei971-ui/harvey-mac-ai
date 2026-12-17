@@ -6,7 +6,11 @@ struct SelectionEditor: View {
     @State private var source: String
     @State private var operation: TextOperation
     @State private var language: OutputLanguage = ui("en", "zh") == "zh" ? .chinese : .english
-    @State private var backend: Backend
+    @State private var provider: Provider
+    @State private var deepSeek: String
+    @State private var customName: String
+    private let customBase: String
+    @State private var confirmSend = false
     @State private var ollama: String
     @State private var studio: String
 
@@ -18,14 +22,36 @@ struct SelectionEditor: View {
         let b = UserDefaults.standard.string(forKey: "studio.model") ?? ""
         _ollama = State(initialValue: a)
         _studio = State(initialValue: b)
-        _backend = State(initialValue: a.isEmpty && !b.isEmpty ? .studio : .ollama)
+        let prefs = UserDefaults.standard
+        _deepSeek = State(initialValue: prefs.string(forKey: DeepSeek.preference) ?? DeepSeek.flash.rawValue)
+        _customName = State(initialValue: prefs.string(forKey: "remote.model") ?? "")
+        customBase = prefs.string(forKey: "remote.base") ?? ""
+        // Every new Services invocation starts local, regardless of the menu tab.
+        _provider = State(initialValue: a.isEmpty && !b.isEmpty ? .studio : .ollama)
     }
 
-    private var modelID: Binding<String> { backend == .studio ? $studio : $ollama }
+    private var modelID: Binding<String> {
+        switch provider {
+        case .deepSeek: return $deepSeek
+        case .custom: return $customName
+        case .ollama: return $ollama
+        case .studio: return $studio
+        }
+    }
+
+    private var selected: Model? { try? provider.model(name: modelID.wrappedValue, custom: customBase) }
+    private var remote: Bool { provider.backend == .remote }
+    private var destination: String {
+        if provider == .custom {
+            return (try? Model.remoteURL(customBase))?.absoluteString ??
+                ui("Save your API in the menu first.", "请先在菜单栏保存自有 API。")
+        }
+        return provider.address(custom: customBase)
+    }
     private var valid: Bool {
         !source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
         source.utf8.count <= Model.inputLimit &&
-        !modelID.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        selected != nil
     }
 
     var body: some View {
@@ -37,11 +63,8 @@ struct SelectionEditor: View {
                     Text(ui("Summarize", "摘要")).tag(TextOperation.summarize)
                 }.labelsHidden().pickerStyle(.segmented)
                 HStack {
-                    Picker(ui("Local server", "本机服务"), selection: $backend) {
-                        Text("Ollama").tag(Backend.ollama)
-                        Text("LM Studio").tag(Backend.studio)
-                    }.labelsHidden().frame(width: 112)
-                    TextField(ui("Model ID", "模型标识"), text: modelID).textFieldStyle(.roundedBorder)
+                    ProviderPicker(provider: $provider).frame(width: 122)
+                    ModelPicker(provider: provider, name: modelID)
                     if operation != .polish {
                         Picker(ui("Output", "输出语言"), selection: $language) {
                             Text("简体中文").tag(OutputLanguage.chinese)
@@ -49,8 +72,8 @@ struct SelectionEditor: View {
                         }.labelsHidden().frame(width: 105)
                     }
                 }
-                Label(backend.localBase ?? "", systemImage: "desktopcomputer")
-                    .font(.caption.monospaced()).foregroundStyle(.secondary)
+                Label(destination, systemImage: remote ? "network" : "desktopcomputer")
+                    .font(.caption.monospaced()).foregroundStyle(remote ? Color.orange : Color.secondary)
                 HStack {
                     Text(ui("Source", "原文")).font(.headline)
                     Spacer()
@@ -65,10 +88,12 @@ struct SelectionEditor: View {
             .onChange(of: source) { run.reset() }
             .onChange(of: operation) { run.reset() }
             .onChange(of: language) { run.reset() }
-            .onChange(of: backend) { run.reset() }
+            .onChange(of: provider) { run.reset() }
             .onChange(of: modelID.wrappedValue) { run.reset() }
             HStack {
-                Text(ui("Only this text goes to the local service. Check its routing.",
+                Text(remote ? ui("Only the edited text and task will be sent. Charges may apply.",
+                                 "仅发送当前原文和任务指令，可能产生费用。")
+                        : ui("Only this text goes to the local service. Check its routing.",
                         "仅发送本次原文。本机服务仍可能自行转发。"))
                     .font(.caption).foregroundStyle(.secondary)
                 Spacer()
@@ -76,10 +101,25 @@ struct SelectionEditor: View {
                     ProgressView().controlSize(.small)
                     Button(ui("Cancel", "取消")) { run.reset(cancelled: true) }
                 } else {
-                    Button(ui("Process locally", "开始处理")) {
-                        run.submit(source, operation: operation, language: language,
-                                   backend: backend, modelID: modelID.wrappedValue)
+                    Button(remote ? ui("Send remotely…", "发送到远程…") : ui("Process locally", "开始处理")) {
+                        if remote {
+                            confirmSend = true
+                        } else if let model = selected, model.backend.localBase != nil {
+                            run.submit(source, operation: operation, language: language, model: model)
+                        }
                     }.buttonStyle(.borderedProminent).disabled(!valid)
+                        .confirmationDialog(ui("Send this text to the API?", "向此 API 发送当前原文？"),
+                                            isPresented: $confirmSend, titleVisibility: .visible,
+                                            presenting: selected) { model in
+                            Button(ui("Send once", "仅发送本次")) {
+                                guard remote, model == selected else { return }
+                                run.submit(source, operation: operation, language: language, model: model,
+                                           confirmRemote: true)
+                            }
+                            Button(ui("Cancel", "取消"), role: .cancel) {}
+                        } message: { model in
+                            Text(verbatim: model.base.absoluteString + "\n" + model.name)
+                        }
                 }
             }
             Divider()

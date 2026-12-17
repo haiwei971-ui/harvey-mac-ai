@@ -53,8 +53,7 @@ jobs:
         run: |
           swiftc Sources/HarveyCore/*.swift scripts/CancelCheck.swift -o "$RUNNER_TEMP/harvey-cancel-check"
           python3 scripts/intent_check.py
-      - name: Check Keychain isolation across fresh processes with dummy values
-        if: steps.platform.outputs.runtime == 'yes'
+      - name: Check isolated Keychain fixtures across fresh host processes
         shell: bash
         run: |
           set -euo pipefail

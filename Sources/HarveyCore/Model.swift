@@ -97,10 +97,14 @@ public struct Model: Sendable, Equatable {
             request.setValue("Bearer " + key, forHTTPHeaderField: "Authorization")
         }
         let current = ["role": "user", "content": preserveSpacing ? prompt : trimmed]
-        request.httpBody = try JSONSerialization.data(withJSONObject: [
+        var payload: [String: Any] = [
             "model": name, "stream": false,
             "messages": previous + [current]
-        ] as [String: Any])
+        ]
+        // Keep the short-response path predictable. Never send provider-specific
+        // options to a compatible third-party gateway.
+        if deepSeek != nil { payload["thinking"] = ["type": "disabled"] }
+        request.httpBody = try JSONSerialization.data(withJSONObject: payload)
         return request
     }
 }

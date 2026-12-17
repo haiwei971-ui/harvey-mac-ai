@@ -6,13 +6,18 @@ struct Panel: View {
     let openTextTools: () -> Void
     @State private var conversation = Conversation()
     @State private var expiry: Task<Void, Never>?
-    @State private var backend = Backend.ollama
+    @AppStorage("menu.provider") private var provider: Provider = .deepSeek
+    @AppStorage(DeepSeek.preference) private var deepSeekName = DeepSeek.flash.rawValue
+    @AppStorage(APIShortcut.key) private var apiShortcut = ""
+    private var backend: Backend { provider.backend }
+    private var activeAddress: String { provider.address(custom: address) }
+    private var selected: Model? { try? provider.model(name: modelName.wrappedValue, custom: address) }
     @AppStorage("ollama.model") private var ollamaName = ""
     @AppStorage("studio.model") private var studioName = ""
     @AppStorage("remote.model") private var remoteName = ""
     @AppStorage("remote.base") private var savedBase = ""
     @AppStorage(ShortcutTarget.key) private var shortcut = ""
-    @State private var address = ""
+    @State private var address = UserDefaults.standard.string(forKey: "remote.base") ?? ""
     @State private var secret = ""
     @State private var prompt = ""
     @State private var answer = ""
@@ -25,12 +30,12 @@ struct Panel: View {
         switch backend {
         case .ollama: return $ollamaName
         case .studio: return $studioName
-        case .remote: return $remoteName
+        case .remote: return provider == .deepSeek ? $deepSeekName : $remoteName
         }
     }
 
     private var destination: String {
-        backend.localBase ?? (try? Model.remoteURL(address))?.absoluteString
+        backend.localBase ?? (try? Model.remoteURL(activeAddress))?.absoluteString
             ?? ui("Invalid HTTPS address", "HTTPS 地址无效")
     }
 
@@ -44,31 +49,35 @@ struct Panel: View {
                     .buttonStyle(.plain).foregroundStyle(.secondary)
             }
             VStack(alignment: .leading, spacing: 8) {
-                Picker(ui("Provider", "服务"), selection: $backend) {
-                    Text("Ollama").tag(Backend.ollama)
-                    Text("LM Studio").tag(Backend.studio)
-                    Text(ui("Remote", "远程 API")).tag(Backend.remote)
+                ProviderPicker(provider: $provider).pickerStyle(.segmented)
+                    .onChange(of: provider) {
+                        clear()
+                        secret = ""
+                        address = savedBase
+                    }
+                if provider == .custom {
+                    TextField("https://example.com/v1", text: $address)
+                        .textFieldStyle(.roundedBorder)
+                        .onChange(of: address) { clear(); secret = "" }
                 }
-                .labelsHidden().pickerStyle(.segmented)
-                .onChange(of: backend) {
-                    clear()
-                    secret = ""
-                    address = savedBase
-                }
-                if backend == .remote { credentials }
-                TextField(ui("Model ID", "模型标识"), text: modelName)
-                    .textFieldStyle(.roundedBorder)
+                ModelPicker(provider: provider, name: modelName)
                     .onChange(of: modelName.wrappedValue) { clear() }
                 Label(destination, systemImage: backend == .remote ? "network" : "desktopcomputer")
                     .font(.caption.monospaced()).textSelection(.enabled)
                     .foregroundStyle(backend == .remote ? Color.orange : Color.secondary)
                 Text(backend == .remote
-                     ? ui("Your question goes to this service.", "问题将发送给上述远程服务。")
+                     ? ui("Tests and questions use this API and may incur charges.", "测试和提问将发送至上述 API，可能产生费用。")
                      : ui("Use a downloaded model. The local server controls any onward routing.",
                           "请选择已下载的模型。本机服务仍可能自行转发请求。"))
                     .font(.caption).foregroundStyle(.secondary)
-                shortcutSelection
-                if !shortcut.isEmpty {
+                if backend == .remote {
+                    credentials
+                    APICommandRow(selected: selected, saved: $apiShortcut, status: $status)
+                        .disabled(!secret.isEmpty)
+                } else {
+                    shortcutSelection
+                }
+                if backend != .remote && !shortcut.isEmpty {
                     HStack {
                         Text(ui("Using an ad hoc build? Use Run Shell Script.",
                                 "临时签名版请用「运行 Shell 脚本」。"))
@@ -115,7 +124,19 @@ struct Panel: View {
                     }
                         .help(ui("Send only a fixed test prompt.", "仅发送固定测试语句。"))
                         .disabled(!secret.isEmpty)
-                    if backend == .ollama {
+                    if backend == .remote {
+                        Button(ui("China Mac check", "国行自检")) { confirmDevice = true }
+                            .disabled(!secret.isEmpty || selected == nil)
+                            .confirmationDialog(ui("Confirm a mainland China Mac purchase?", "确认这台 Mac 购自中国大陆？"),
+                                                isPresented: $confirmDevice, titleVisibility: .visible) {
+                                Button(ui("Confirm & test API", "确认并测试 API")) { send(test: true, device: true) }
+                                Button(ui("Cancel", "取消"), role: .cancel) {}
+                            } message: {
+                                Text(verbatim: destination + "\n" + modelName.wrappedValue + "\n" +
+                                     ui("A fixed Chinese question may incur a charge. Drafts, history and device details are excluded.",
+                                        "仅发送固定中文问题，可能产生费用。不发送草稿、历史或设备信息。"))
+                            }
+                    } else if backend == .ollama {
                         Button(ui("China Mac", "国行对照")) { confirmDevice = true }
                             .confirmationDialog(ui("Check a Mac purchased in mainland China?",
                                                    "确认这台 Mac 购自中国大陆？"),
@@ -149,7 +170,7 @@ struct Panel: View {
                 }.frame(maxHeight: 150)
             }
         }
-        .padding(18).frame(width: 406)
+        .padding(16).frame(width: 442)
         .onDisappear { secret = "" }
     }
 
@@ -191,11 +212,6 @@ struct Panel: View {
 
     private var credentials: some View {
         VStack(alignment: .leading, spacing: 8) {
-            TextField("https://example.com/v1", text: $address)
-                .onChange(of: address) {
-                    clear()
-                    secret = ""
-                }
             SecureField(ui("New API key", "新 API 密钥"), text: $secret)
             HStack {
                 Button(ui("Save key", "保存到钥匙串")) { changeKey(remove: false) }
@@ -211,7 +227,7 @@ struct Panel: View {
 
     private func changeKey(remove: Bool) {
         do {
-            let base = try Model.remoteURL(address)
+            let base = try Model.remoteURL(activeAddress)
             if remove {
                 try Keychain.remove(for: base)
                 clear()
@@ -219,12 +235,16 @@ struct Panel: View {
                 status = ui("Key removed.", "密钥已移除。")
             } else {
                 // Reuse the transport's validation before persisting the secret.
-                let check = try Model(backend: .remote, name: "validation", remoteBase: address)
+                let check = try Model(backend: .remote, name: "validation", remoteBase: activeAddress)
                 _ = try check.request(prompt: "validation", key: secret)
                 try Keychain.save(secret, for: base)
                 clear()
-                savedBase = base.absoluteString
+                if provider == .custom { savedBase = base.absoluteString }
                 status = ui("Saved to Keychain.", "已保存到钥匙串。")
+            }
+            if let pinned = try? APIShortcut(saved: apiShortcut), pinned.model.base == base {
+                apiShortcut = ""
+                status += ui(" Rebind your API command.", " 原 API 命令已停用。")
             }
             secret = ""
         } catch { status = explain(error) }
@@ -258,7 +278,7 @@ struct Panel: View {
         status = ""
         let question = test ? "Reply with OK." : prompt
         do {
-            if device {
+            if device && backend == .ollama {
                 guard test, backend == .ollama else { return }
                 job = Task { @MainActor in
                     defer { job = nil }
@@ -274,7 +294,7 @@ struct Panel: View {
                 }
                 return
             }
-            let model = try Model(backend: backend, name: modelName.wrappedValue, remoteBase: address)
+            let model = try provider.model(name: modelName.wrappedValue, custom: address)
             let key = model.backend == .remote ? try Keychain.read(for: model.base) : nil
             let turn = test ? nil : try conversation.begin(question, for: model)
             if !test { scheduleExpiry() }
@@ -284,6 +304,13 @@ struct Panel: View {
                     if !test { scheduleExpiry() }
                 }
                 do {
+                    if device, test, let key {
+                        let report = try await RemoteCheck.run(model: model, key: key, confirmedMainlandPurchase: true)
+                        try Task.checkCancellation()
+                        answer = report
+                        status = ui("API returned the expected Chinese term.", "API 已返回预期中文词。")
+                        return
+                    }
                     if test && model.backend.localBase != nil {
                         let check = try await LocalCheck.run(model)
                         try Task.checkCancellation()
