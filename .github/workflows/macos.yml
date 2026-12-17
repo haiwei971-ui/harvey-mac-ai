@@ -1,7 +1,7 @@
 name: macOS
 on:
   push:
-    branches: [main, feature/selection-and-chat, fix/api-window]
+    branches: [main, feature/selection-and-chat, fix/api-window, fix/window-lifecycle]
   pull_request:
   workflow_dispatch:
 

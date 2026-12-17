@@ -22,11 +22,11 @@ while Date() < deadline && process.isRunning {
     RunLoop.current.run(until: Date().addingTimeInterval(0.2))
     if let app = NSRunningApplication(processIdentifier: process.processIdentifier),
        app.bundleIdentifier == "io.github.haiwei971-ui.harvey-mac-ai",
-       app.isFinishedLaunching && app.activationPolicy == .accessory {
+       app.isFinishedLaunching && app.activationPolicy == .regular {
         launched = true
         break
     }
 }
 if process.isRunning { process.terminate() }
-require(launched, "Menu app did not finish launching as an accessory")
-print("PASS AppKit launch and accessory policy for the extracted preview")
+require(launched, "Menu app did not finish launching as a regular Dock app")
+print("PASS AppKit launch and regular Dock policy for the extracted preview")

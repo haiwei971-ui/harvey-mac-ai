@@ -4,19 +4,21 @@ import HarveyCore
 
 @MainActor
 final class TextService: NSObject, NSApplicationDelegate, NSWindowDelegate {
-    private lazy var mainPanel = PanelWindow { [weak self] in self?.open() }
+    private(set) lazy var mainPanel = PanelWindow { [weak self] in self?.open() }
     private var window: NSWindow?
     private var run: SelectionRun?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.servicesProvider = self
+        DesktopApplication.installMenus(panel: mainPanel)
         mainPanel.install()
+        mainPanel.requestShow(nil)
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        mainPanel.showMainPanel()
+        mainPanel.requestShow(sender)
         return false
     }
 
@@ -50,10 +52,13 @@ final class TextService: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
-        guard (notification.object as? NSWindow) === window else { return }
+        guard let closing = notification.object as? NSWindow, closing === window else { return }
         run?.reset()
         run = nil
-        window = nil
+        // Keep the closing preview alive until AppKit has finished this event.
+        DispatchQueue.main.async { [weak self, closing] in
+            if self?.window === closing { self?.window = nil }
+        }
     }
 }
 

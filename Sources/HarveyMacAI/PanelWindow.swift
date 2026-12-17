@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 import HarveyCore
 
@@ -15,6 +16,7 @@ final class PanelDraft: ObservableObject {
     @Published var secret = "" {
         didSet { keyOrigin = secret.isEmpty ? nil : base }
     }
+    let didClose = PassthroughSubject<Void, Never>()
     private var keyOrigin: URL?
     private var base: URL? { try? Model.remoteURL(address) }
 
@@ -40,6 +42,8 @@ final class PanelWindow: NSObject, NSWindowDelegate {
     private(set) var window: NSWindow?
     private var item: NSStatusItem?
     private let openTextTools: () -> Void
+    private var pendingShow = false
+    var statusButton: NSStatusBarButton? { item?.button }
 
     init(openTextTools: @escaping () -> Void) {
         self.openTextTools = openTextTools
@@ -54,12 +58,25 @@ final class PanelWindow: NSObject, NSWindowDelegate {
                                    accessibilityDescription: "Harvey Mac AI")
             button.toolTip = "Harvey Mac AI"
             button.target = self
-            button.action = #selector(showMainPanel)
+            button.action = #selector(requestShow(_:))
+            button.sendAction(on: .leftMouseUp)
         }
         self.item = item
     }
 
-    @objc func showMainPanel() {
+    // Leave the original status-item or reopen event before raising a window.
+    // Multiple launch requests in one event cycle still open only one window.
+    @objc func requestShow(_ sender: Any?) {
+        guard !pendingShow else { return }
+        pendingShow = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.pendingShow = false
+            self.showMainPanel()
+        }
+    }
+
+    private func showMainPanel() {
         let panel: NSWindow
         if let window {
             panel = window
@@ -78,14 +95,17 @@ final class PanelWindow: NSObject, NSWindowDelegate {
             panel.center()
             window = panel
         }
-        NSApp.activate()
+        if NSApp.isHidden { NSApp.unhide(nil) }
+        if !NSApp.isActive { NSApp.activate() }
         if panel.isMiniaturized { panel.deminiaturize(nil) }
         panel.makeKeyAndOrderFront(nil)
     }
 
     func windowWillClose(_ notification: Notification) {
         guard let closing = notification.object as? NSWindow, closing === window else { return }
-        draft.secret = ""
-        window = nil
+        // Do not release a window or its hosting controller while AppKit is
+        // unwinding a close event. Reuse this non-releasing window on reopen.
+        if !draft.secret.isEmpty { draft.secret = "" }
+        draft.didClose.send()
     }
 }

@@ -2,14 +2,14 @@ import AppKit
 import AppIntents
 import Foundation
 import HarveyCore
-import SwiftUI
 
 @main
 enum Launcher {
     @MainActor static func main() {
         let args = Array(CommandLine.arguments.dropFirst())
         if args.isEmpty || (args[0].hasPrefix("-") && !args[0].hasPrefix("--")) {
-            MenuApp.main()
+            HarveyShortcuts.updateAppShortcutParameters()
+            DesktopApplication.run(TextService())
             return
         }
         guard args == ["--shortcut"] ||
@@ -67,20 +67,5 @@ enum Launcher {
     private static func fail(_ message: String, _ code: Int32) -> Never {
         FileHandle.standardError.write(Data((message + "\n").utf8))
         exit(code)
-    }
-}
-
-struct MenuApp: App {
-    @NSApplicationDelegateAdaptor(TextService.self) private var services
-
-    init() {
-        HarveyShortcuts.updateAppShortcutParameters()
-    }
-
-    var body: some Scene {
-        // The delegate owns the status item and a regular AppKit window.
-        // Retain the SwiftUI app lifecycle and its standard editing commands.
-        Settings { EmptyView() }
-            .commands { CommandGroup(replacing: .appSettings) {} }
     }
 }
