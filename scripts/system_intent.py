@@ -26,7 +26,11 @@ def test():
             result.check_returncode()
             require("PASS Shortcuts action picker discovered Ask Local Model" in result.stdout,
                     "the test must run and find the action, skips will not be accepted")
-            require(not server.seen, "inserting a shortcut submitted an unexpected request")
+            expected = ("/v1/chat/completions", None, {
+                "model": "system-check", "stream": False,
+                "messages": [{"role": "user", "content": "local test"}]})
+            require(server.seen == [expected], f"unexpected requests from the system action: {server.seen}")
+            print("PASS Shortcuts submitted exactly one isolated request to the correct model")
         finally:
             server.shutdown()
             thread.join()
