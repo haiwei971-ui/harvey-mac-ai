@@ -19,7 +19,7 @@ VERSION = "0.40.23"
 SHA256 = "db9a87f4340ab65a2231d728f15a44cb63532c6882994dc3bdb16469e53093ed"
 URL = f"https://github.com/ollama/ollama/releases/download/v{VERSION}/ollama-darwin.tgz"
 MODEL = "gemma3:1b"
-MODEL_ID = "97558784bdc9"
+MODEL_ID = "97558784bdc9175075a72655bf360b15da17df6b3b9e5182af9f8c0c8e58ba7c"
 ADDRESS = ("127.0.0.1", 11434)
 BASE = Path(os.getenv("RUNNER_TEMP", ".")) / "preview" if sys.argv[1:] == ["--preview"] else Path("dist")
 APP = (BASE / "Harvey Mac AI.app/Contents/MacOS/HarveyMacAI").resolve()
@@ -98,7 +98,7 @@ def test(root):
             digests = [m["digest"] for m in api("tags")["models"] if m["name"] == MODEL]
             require(len(digests) == 1, "missing local model")
             print(f"Local model {MODEL} digest {digests[0]}", flush=True)
-            require(digests[0].startswith(MODEL_ID), "unexpected model revision")
+            require(digests[0] == MODEL_ID, "unexpected model revision")
             if core:
                 subprocess.run([probe], check=True, timeout=240)
                 active = [m for m in api("ps")["models"] if m.get("digest") == digests[0]]
@@ -112,7 +112,9 @@ def test(root):
                 require(result.returncode == 0, f"CLI failed: {result.stderr.decode()[:160]}")
                 text = result.stdout.decode().strip()
                 require(re.search(r"[\u4e00-\u9fff]", text), "no Chinese characters in answer")
-                require(any(m["digest"] == digests[0] for m in api("ps")["models"]), "model not resident")
+                require("水果" in text, "missing expected Chinese term")
+                require(any(m["digest"] == digests[0] and m["details"]["family"] == "gemma3"
+                            for m in api("ps")["models"]), "model not resident")
                 print(f"PASS local inference, Han text received, {elapsed:.2f}s, expected term present: {'水果' in text}")
                 diagnostic = subprocess.run([str(APP), "--check", "ollama", MODEL],
                                             capture_output=True, timeout=100, check=False)

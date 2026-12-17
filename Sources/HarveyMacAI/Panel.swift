@@ -19,6 +19,7 @@ struct Panel: View {
     @State private var status = ""
     @State private var job: Task<Void, Never>?
     @State private var confirmRemoval = false
+    @State private var confirmDevice = false
 
     private var modelName: Binding<String> {
         switch backend {
@@ -114,6 +115,20 @@ struct Panel: View {
                     }
                         .help(ui("Send only a fixed test prompt.", "仅发送固定测试语句。"))
                         .disabled(!secret.isEmpty)
+                    if backend == .ollama {
+                        Button(ui("China Mac", "国行对照")) { confirmDevice = true }
+                            .confirmationDialog(ui("Check a Mac purchased in mainland China?",
+                                                   "确认这台 Mac 购自中国大陆？"),
+                                                isPresented: $confirmDevice, titleVisibility: .visible) {
+                                Button(ui("Confirm and test Gemma 3", "确认并测试 Gemma 3")) {
+                                    send(test: true, device: true)
+                                }
+                                Button(ui("Cancel", "取消"), role: .cancel) {}
+                            } message: {
+                                Text(ui("Uses installed gemma3:1b on local Ollama and a fixed question. No device ID, draft or history is sent.",
+                                        "仅向本机 Ollama 中预装的 gemma3:1b 发送固定问题。不发送设备标识、草稿或历史。"))
+                            }
+                    }
                     Button(ui("Clear", "清空")) { clear() }
                     Spacer()
                     Button(backend == .remote ? ui("Send remotely", "发送到远程") : ui("Ask", "提问")) {
@@ -237,12 +252,28 @@ struct Panel: View {
         }
     }
 
-    private func send(test: Bool) {
+    private func send(test: Bool, device: Bool = false) {
         guard job == nil else { return }
         answer = ""
         status = ""
         let question = test ? "Reply with OK." : prompt
         do {
+            if device {
+                guard test, backend == .ollama else { return }
+                job = Task { @MainActor in
+                    defer { job = nil }
+                    do {
+                        let report = try await DeviceProbe.run(confirmedMainlandPurchase: true)
+                        try Task.checkCancellation()
+                        answer = report
+                        status = ui("Gemma 3 responded. This tests the app only.",
+                                    "本机 Gemma 3 已回应。本次仅验证应用调用。")
+                    } catch {
+                        status = Task.isCancelled ? ui("Cancelled.", "已取消。") : explain(error)
+                    }
+                }
+                return
+            }
             let model = try Model(backend: backend, name: modelName.wrappedValue, remoteBase: address)
             let key = model.backend == .remote ? try Keychain.read(for: model.base) : nil
             let turn = test ? nil : try conversation.begin(question, for: model)

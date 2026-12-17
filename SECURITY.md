@@ -9,6 +9,7 @@ Harvey Mac AI is a development preview. Use synthetic input for testing.
 | Conversation | The menu keeps up to four completed turns in memory for one backend, normalized base URL and model. The history limit is 32 KiB and the input limit including history is 64 KiB. |
 | Test prompt | A fixed short string sent to the selected model. The question field is excluded. |
 | Local check | The fixed diagnostic prompt goes to the selected loopback server. The report shows OS version, process architecture, UI language, backend type, elapsed time and text detection flags. It is not uploaded. |
+| China Mac check | Requires an operator-confirmed purchase region and a compatible running OS. It uses the fixed Gemma 3 reference model and queries the local Ollama resident model list. It returns only the OS version, the confirmation flag, the fixed model and digest prefix, and test flags. No serial number, full model inventory, question or reply enters the report. |
 | Siri selection | **Set for Siri** stores a separate local provider and model ID in user preferences. The action accepts one question and no address or credentials. **Unlink** clears this selection. Existing scripts with explicit model arguments still work. |
 | Answer | Plain text in the menu panel, the App Intent result and dialog, or command output. Subsequent shortcut actions can read the result. |
 | API key | The remote mode uses a non-synchronizing Keychain item scoped to the normalized HTTPS base URL, including its path. Neither the App Intent nor the CLI accesses it. |

@@ -12,9 +12,8 @@ enum GemmaProbe {
                 exit(1)
             } catch HarveyError.network { print("PASS stopped Ollama rejected the probe"); return }
         }
-        let check = try await LocalCheck.run(model)
-        guard check.hasHan else { throw HarveyError.malformed }
-        print("PASS local Gemma 3 returned Han characters")
+        try await DeviceProbe.checkModel()
+        print("PASS Gemma 3 returned the expected Chinese term, resident family and full digest")
         let selection = try Selection(text: "The library opens at 9 AM.", operation: .translate,
                                       language: .chinese)
         let result = try await Chat.process(selection, with: model)

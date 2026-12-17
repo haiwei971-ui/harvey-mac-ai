@@ -50,6 +50,15 @@ public enum Chat {
     }
 
     private static func send(_ payload: URLRequest, local: Bool, timeout: TimeInterval = 90) async throws -> String {
+        try decode(await load(payload, local: local, timeout: timeout))
+    }
+
+    static func loadedOllamaModels() async throws -> Data {
+        guard let url = URL(string: "http://127.0.0.1:11434/api/ps") else { throw HarveyError.badEndpoint }
+        return try await load(URLRequest(url: url), local: true, timeout: 5)
+    }
+
+    private static func load(_ payload: URLRequest, local: Bool, timeout: TimeInterval) async throws -> Data {
         try Task.checkCancellation()
         var request = payload
         request.timeoutInterval = min(request.timeoutInterval, timeout)
@@ -73,7 +82,7 @@ public enum Chat {
                 data.append(byte)
             }
             try Task.checkCancellation()
-            return try decode(data)
+            return data
         } catch let error as HarveyError {
             throw error
         } catch is CancellationError {

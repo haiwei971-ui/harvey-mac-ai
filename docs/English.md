@@ -4,6 +4,10 @@
 
 Ask a model from the macOS menu bar. Pick Ollama or LM Studio on your Mac, or enter an HTTPS base URL for a service that supports OpenAI Chat Completions. The menu works independently of Apple Intelligence. You can also invoke a local model through a named Siri shortcut. Siri's default answers stay unchanged.
 
+## Mainland China Macs
+
+Harvey provides an independent path to a model of your choice. It leaves the Apple Intelligence provider, Qwen extension and default Siri behavior unchanged. Run `ollama pull gemma3:1b` with Ollama running. In the menu select Ollama, then choose **China Mac** on a Mac purchased in mainland China. Confirm the purchase region yourself. The check requires a running macOS 27.3 or newer system, a fixed Chinese answer term, and the expected resident Gemma 3 model family and digest. It does not verify Siri or identify the device by serial number. Select any supported model for ordinary questions.
+
 ## Build from source
 
 The app targets macOS 27.3 and later. Use full Xcode with the macOS 27.3 SDK or newer. The Xcode build packages the App Intents metadata and localizations.

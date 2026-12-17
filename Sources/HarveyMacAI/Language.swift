@@ -6,6 +6,16 @@ func ui(_ en: String, _ zh: String) -> String {
 }
 
 func explain(_ error: Error) -> String {
+    if let failure = error as? DeviceProbe.Failure {
+        switch failure {
+        case .unsupportedSystem: return ui("Requires macOS 27.3 or later.", "需要 macOS 27.3 或更高版本。")
+        case .unconfirmedDevice: return ui("Purchase region unconfirmed.", "尚未确认购买地区。")
+        case .modelMismatch: return ui("Check the installed gemma3:1b revision in Ollama.",
+                                       "请核对 Ollama 中 gemma3:1b 的模型版本。")
+        case .unexpectedReply: return ui("Gemma replied without the expected Chinese term.",
+                                         "收到回复，但未检测到预期中文词。")
+        }
+    }
     if let failure = error as? ShortcutFailure { return failure.message }
     if error is CancellationError { return ui("Cancelled.", "已取消。") }
     if let issue = error as? Keychain.Problem {

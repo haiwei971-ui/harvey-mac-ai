@@ -7,7 +7,15 @@
 
 应用面向包括国行 Mac 在内的用户。菜单栏功能不依赖 Apple 智能或千问扩展，无需更改系统地区、代理、证书信任或 SIP。原生动作只处理你明确交给它的问题。Siri 的默认回答和苹果原生写作工具保持原样。
 
-[构建与运行](#构建与运行) · [国行 Mac 自检](docs/DeviceCheck.md) · [使用 Siri](docs/Shortcuts.md) · [立项与路线图](docs/Project.md) · [隐私边界](SECURITY.md)
+[国行 Mac 使用其他模型](#国行-mac-使用其他模型) · [构建与运行](#构建与运行) · [国行 Mac 自检](docs/DeviceCheck.md) · [使用 Siri](docs/Shortcuts.md) · [立项与路线图](docs/Project.md) · [隐私边界](SECURITY.md)
+
+## 国行 Mac 使用其他模型
+
+目标是让国行 Mac 在千问扩展之外使用自己的模型。Harvey 的入口独立于 Apple 智能，保留系统设置中的千问扩展和默认 Siri 行为。可使用本机模型，或在菜单栏的「远程 API」里手动填入自己的兼容服务。选区工具和快捷指令始终限本机。
+
+**第一次验证可选 Gemma 3 1B。** 安装并启动 [Ollama](https://ollama.com/) 后，执行 `ollama pull gemma3:1b` 下载本机模型。打开 Harvey，从菜单栏选择 Ollama，填写 `gemma3:1b`。普通提问可换成自己已下载的其他模型。
+
+点 **国行对照**，在确实使用中国大陆购机的设备上确认。程序要求实际运行系统为 macOS 27.3 或更高，使用固定问题验证中文回应，并核对 Ollama 正在运行的 Gemma 3 模型家族和完整摘要。此检查不读取机器序列号，购机地区由操作者确认。通过只代表本机调用成功。详见[国行验收](docs/DeviceCheck.md)。
 
 ## 构建与运行
 
@@ -59,7 +67,7 @@ open "dist/Harvey Mac AI.app"
 
 ## 预览包与验证
 
-在 [GitHub Actions](https://github.com/haiwei971-ui/harvey-mac-ai/actions/workflows/macos.yml) 中选择通过的主分支推送记录，在 Artifacts 下查看构建产物。后缀为 `build-only` 的包未在目标系统上运行。此时 CI 单独运行核心库单元测试，应用仅完成交叉构建与静态检查。后缀为 `preview` 的包还通过了符合最低系统要求的启动与本机推理测试。这两种产物均不代表 Siri 语音验收通过。需要登录 GitHub，构建产物保留 14 天。解开外层归档，在包含 `SHA256SUMS` 的目录中运行 `shasum -a 256 -c SHA256SUMS` 核对内层 ZIP。
+在 [GitHub Actions](https://github.com/haiwei971-ui/harvey-mac-ai/actions/workflows/macos.yml) 中选择通过的主分支推送记录，在 Artifacts 下查看构建产物。后缀为 `build-only` 的包未在目标系统上运行。此时 CI 分别运行核心库单元测试与独立的 Gemma 3 接口测试，应用仅完成交叉构建与静态检查。后缀为 `preview` 的包还通过了符合最低系统要求的启动与本机推理测试。这两种产物均不代表 Siri 语音验收通过。需要登录 GitHub，构建产物保留 14 天。解开外层归档，在包含 `SHA256SUMS` 的目录中运行 `shasum -a 256 -c SHA256SUMS` 核对内层 ZIP。
 
 预览包仅面向 Apple 芯片 Mac，采用临时签名，尚未通过 Developer ID 签名和 Apple 公证。若 macOS 阻止打开，请保留安全设置并按上面的步骤从源码构建。
 

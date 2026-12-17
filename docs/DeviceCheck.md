@@ -4,6 +4,16 @@
 
 先验证模型连接，再验证快捷指令，最后检查 Siri。这样可以区分模型、原生动作和语音入口的问题。应用本身不会判断机器的销售地区。
 
+## 验证国行 Mac 上的非千问模型
+
+[苹果中国的功能说明](https://www.apple.com.cn/newsroom/2026/12/apple-intelligence-features-are-available-to-users-in-china/)介绍了 Siri 和写作工具中的千问扩展。这里验证的是独立的模型调用能力。它不会更改系统扩展，也不要求你关闭现有功能。
+
+1. 在购自中国大陆的 Apple 芯片 Mac 上确认系统已达 27.3。在低版本系统上请先通过「系统设置 → 通用 → 软件更新」更新。安装新 SDK 不会升级运行系统。
+2. 安装并运行 Ollama，使用 `ollama pull gemma3:1b` 准备对照模型。选择 Ollama，点 **国行对照**。对照试验固定使用该模型，不会改动你填写的模型名或 Siri 绑定。
+3. 确认购机地区才会发起请求。应用只向本机端口 11434 发送预置中文问题，并读取同一服务的 `/api/ps`。需回答包含「水果」，且驻留模型名、Gemma 3 家族和固定的完整 SHA-256 摘要同时匹配。摘要前缀为 `97558784bdc9`。模型更新可能产生不同摘要，此时先核对版本。
+4. 只复制脱敏结果。报告的 `mainland-purchase=operator-confirmed` 表示人工确认，`siri=untested` 表示尚未测试语音。没有设备结果时保持待验收。
+5. 再换成自己的模型试问。远程 API 只在菜单栏使用。文字选区和快捷指令可使用其他本机模型，分别按下方步骤验证。测试停止本机服务后是否直接报错，确保没有自动切换到千问或其他服务。
+
 ## 用菜单栏完成自检
 
 1. 启动本机的 Ollama 或 LM Studio，加载一个支持中文的本地模型。Ollama 可以用 `ollama list` 查看名称，LM Studio 需先在开发者界面启动本地服务。
@@ -25,7 +35,7 @@
 在源码目录构建完成后运行下列命令，并用本机实际的模型名替换示例。使用 LM Studio 时将 `ollama` 改为 `lm-studio`。
 
 ```bash
-"dist/Harvey Mac AI.app/Contents/MacOS/HarveyMacAI" --check ollama 'qwen2.5:0.5b'
+"dist/Harvey Mac AI.app/Contents/MacOS/HarveyMacAI" --check ollama 'gemma3:1b'
 ```
 
 | 退出码 | 含义 |
@@ -79,7 +89,7 @@
 
 以[当前主分支的工作流](https://github.com/haiwei971-ui/harvey-mac-ai/actions/workflows/macos.yml)为准。工作流记录系统和 SDK 版本，检查 Swift 包、Xcode、Info.plist 与 Mach-O 的最低版本均为 27.3，并验证签名完整性、动作数据与中英文资源。
 
-- `build-only` 表示测试机低于最低系统要求，应用仅交叉构建并做静态检查。另用隔离的测试包运行核心库单元测试，不构建低版本应用。不能据此声称已运行应用或通过 Siri 验收。
+- `build-only` 表示测试机低于最低系统要求，应用仅交叉构建并做静态检查。另用隔离的测试包运行核心库单元测试，不构建低版本应用。独立的模型接口测试会用 Ollama 加载 Gemma 3，验证选区、两轮请求和停服行为。两类检查都不算国行设备实测。不能据此声称已运行应用或通过 Siri 验收。
 - `preview` 还需在合格系统上运行单元测试、模拟服务、超时、取消、钥匙串、AppKit 启动、解压后的应用调用 Ollama 以及动作搜索和参数编辑。模拟的 LM Studio 无法替代真实服务。系统调度和语音识别仍需另测。
 
 ## 历史诊断
