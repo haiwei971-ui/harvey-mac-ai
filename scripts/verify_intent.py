@@ -20,3 +20,29 @@ for locale in ("en", "zh-Hans"):
         if table.get(key) != (key if locale == "en" else translation):
             raise RuntimeError(f"Incorrect localization for {locale} {key}")
 print("PASS compiled AskLocalModelIntent metadata and both localization bundles")
+
+# Verify the final bundle, including the copy unpacked from the archive.
+info = json.loads(subprocess.check_output(["plutil", "-convert", "json", "-o", "-",
+                                           str(contents / "Info.plist")]))
+actions = {"translate": "翻译", "polish": "润色", "summarize": "摘要"}
+services = info.get("NSServices", [])
+if len(services) != 3 or {s["NSUserData"] for s in services} != set(actions):
+    raise RuntimeError("Unexpected text services")
+executable = (contents / "MacOS" / info["CFBundleExecutable"]).read_bytes()
+if b"processSelection:userData:error:" not in executable:
+    raise RuntimeError("Missing Objective-C Services selector")
+for entry in services:
+    if (entry["NSMessage"] != "processSelection" or entry["NSPortName"] != info["CFBundleName"]
+            or "public.utf8-plain-text" not in entry["NSSendTypes"]
+            or "NSReturnTypes" in entry or "NSReturnFileTypes" in entry):
+        raise RuntimeError("Services should receive plain text and never replace the selection")
+for locale in ("en", "zh-Hans"):
+    path = contents / "Resources" / (locale + ".lproj") / "ServicesMenu.strings"
+    names = json.loads(subprocess.check_output(["plutil", "-convert", "json", "-o", "-", str(path)]))
+    for entry in services:
+        action = entry["NSUserData"]
+        name = "Harvey Mac AI/" + action.capitalize()
+        translated = name if locale == "en" else "Harvey Mac AI/" + actions[action]
+        if entry["NSMenuItem"]["default"] != name or names.get(name) != translated:
+            raise RuntimeError(f"Missing service label for {locale} {action}")
+print("PASS three input-only Services, Objective-C selector, English and Chinese labels")

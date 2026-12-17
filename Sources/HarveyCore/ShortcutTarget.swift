@@ -30,8 +30,12 @@ public struct ShortcutTarget: Sendable {
 
     /// Only the path and a constant option reach the shell. Prompts stay on stdin.
     public static func shellCommand(executable: String) -> String {
+        "\(quoted(executable)) --shortcut"
+    }
+
+    static func quoted(_ executable: String) -> String {
         let escaped = executable.replacingOccurrences(of: "'", with: "'\\''")
-        return "'\(escaped)' --shortcut"
+        return "'\(escaped)'"
     }
 
     public func ask(_ question: String) async throws -> String {

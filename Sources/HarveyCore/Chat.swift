@@ -37,16 +37,42 @@ public enum Chat {
 
     public static func ask(_ model: Model, prompt: String, key: String? = nil,
                            timeout: TimeInterval = 90) async throws -> String {
+        try await send(model.request(prompt: prompt, key: key),
+                       local: model.backend.localBase != nil, timeout: timeout)
+    }
+
+    public static func answer(_ turn: ChatTurn, key: String? = nil) async throws -> String {
+        try await send(turn.request(key: key), local: turn.isLocal)
+    }
+
+    public static func process(_ selection: Selection, with model: Model) async throws -> String {
+        try await send(selection.request(for: model), local: true)
+    }
+
+    public static func processRemotely(_ selection: Selection, with model: Model, key: String) async throws -> String {
+        try await send(selection.remoteRequest(for: model, key: key), local: false)
+    }
+
+    static func send(_ payload: URLRequest, local: Bool, timeout: TimeInterval = 90) async throws -> String {
+        try decode(await load(payload, local: local, timeout: timeout))
+    }
+
+    static func loadedOllamaModels() async throws -> Data {
+        guard let url = URL(string: "http://127.0.0.1:11434/api/ps") else { throw HarveyError.badEndpoint }
+        return try await load(URLRequest(url: url), local: true, timeout: 5)
+    }
+
+    static func load(_ payload: URLRequest, local: Bool, timeout: TimeInterval,
+                     config: URLSessionConfiguration = .ephemeral) async throws -> Data {
         try Task.checkCancellation()
-        var request = try model.request(prompt: prompt, key: key)
+        var request = payload
         request.timeoutInterval = min(request.timeoutInterval, timeout)
-        let config = URLSessionConfiguration.ephemeral
         config.httpCookieStorage = nil
         config.httpShouldSetCookies = false
         config.urlCache = nil
         config.urlCredentialStorage = nil
         config.timeoutIntervalForResource = timeout
-        if model.backend != .remote { config.connectionProxyDictionary = [:] }
+        if local { config.connectionProxyDictionary = [:] }
         let session = URLSession(configuration: config, delegate: NoRedirects(), delegateQueue: nil)
         defer { session.invalidateAndCancel() }
         do {
@@ -60,7 +86,7 @@ public enum Chat {
                 data.append(byte)
             }
             try Task.checkCancellation()
-            return try decode(data)
+            return data
         } catch let error as HarveyError {
             throw error
         } catch is CancellationError {

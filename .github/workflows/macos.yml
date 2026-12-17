@@ -1,7 +1,7 @@
 name: macOS
 on:
   push:
-    branches: [main, feature/native-app-intents]
+    branches: [main, feature/selection-and-chat]
   pull_request:
   workflow_dispatch:
 
@@ -19,6 +19,9 @@ jobs:
       - name: Check the macOS 27.3 runtime requirement
         id: platform
         run: bash scripts/platform.sh
+      - name: Run core unit tests in a separate host-only harness
+        if: steps.platform.outputs.runtime == 'no'
+        run: bash scripts/test-core.sh
       - name: Type-check tests for macOS 27.3 without launching the app
         if: steps.platform.outputs.runtime == 'no'
         run: |
@@ -50,13 +53,12 @@ jobs:
         run: |
           swiftc Sources/HarveyCore/*.swift scripts/CancelCheck.swift -o "$RUNNER_TEMP/harvey-cancel-check"
           python3 scripts/intent_check.py
-      - name: Check Keychain isolation across fresh processes with dummy values
-        if: steps.platform.outputs.runtime == 'yes'
+      - name: Check isolated Keychain fixtures across fresh host processes
         shell: bash
         run: |
           set -euo pipefail
           probe="$RUNNER_TEMP/harvey-keychain-check"
-          swiftc Sources/HarveyMacAI/Keychain.swift scripts/KeychainCheck.swift -o "$probe"
+          swiftc Sources/HarveyCore/*.swift Sources/HarveyMacAI/Keychain.swift scripts/KeychainCheck.swift -o "$probe"
           id="$(uuidgen)"
           trap '"$probe" "$id" cleanup' EXIT
           for phase in write replace delete confirm; do
@@ -98,3 +100,15 @@ jobs:
             dist/SHA256SUMS
           if-no-files-found: error
           retention-days: 14
+
+  gemma-adapter:
+    name: Gemma 3 backend only
+    if: github.event_name == 'push'
+    runs-on: xcode-27
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Exercise the model adapter separately from device acceptance
+        run: python3 scripts/local_model.py --core-only

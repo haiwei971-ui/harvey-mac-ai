@@ -4,17 +4,29 @@ Harvey Mac AI is a development preview. Use synthetic input for testing.
 
 | Data | Where it goes |
 | --- | --- |
-| Question | One model request to the displayed destination. Each request contains only the current turn. |
+| Question | The displayed destination receives only the current question by default. Enabling **Remember turns** also sends the retained context to that destination. |
+| Selected text | macOS supplies the text through the Services pasteboard. The app neither polls the clipboard nor captures the screen. Each window starts with a loopback model. **Process locally** submits only the instruction and edited text to that model. Choosing a remote provider requires an explicit **Send once** confirmation with the destination and model before using its Keychain entry. **Copy result** writes the preview to the general pasteboard. |
+| Conversation | The menu keeps up to four completed turns in memory for one backend, normalized base URL and model. The history limit is 32 KiB and the input limit including history is 64 KiB. |
 | Test prompt | A fixed short string sent to the selected model. The question field is excluded. |
 | Local check | The fixed diagnostic prompt goes to the selected loopback server. The report shows OS version, process architecture, UI language, backend type, elapsed time and text detection flags. It is not uploaded. |
+| API check on a mainland China Mac | The operator confirms the purchase region locally. Only a fixed Chinese prompt goes to the API along with the model ID and authorization. The report contains the running OS version, preset route and requested preset ID or a generic custom route, and test flags. No custom URL or model name, prompt, answer or device ID is included. |
+| Gemma 3 comparison | Requires an operator-confirmed purchase region and a compatible running OS. It uses the fixed Gemma 3 reference model and queries the local Ollama resident model list. It returns only the OS version, the confirmation flag, the fixed model and digest prefix, and test flags. No serial number, full model inventory, question or reply enters the report. |
 | Siri selection | **Set for Siri** stores a separate local provider and model ID in user preferences. The action accepts one question and no address or credentials. **Unlink** clears this selection. Existing scripts with explicit model arguments still work. |
 | Answer | Plain text in the menu panel, the App Intent result and dialog, or command output. Subsequent shortcut actions can read the result. |
-| API key | The remote mode uses a non-synchronizing Keychain item scoped to the normalized HTTPS base URL, including its path. Neither the App Intent nor the CLI accesses it. |
-| Settings | Model names and the last saved remote base URL are stored in user preferences. Keep secrets out of these fields. |
+| API key | The remote mode uses a non-synchronizing Keychain item scoped to the normalized HTTPS base URL, including its path. The local App Intent, `--shortcut`, `--ask` and `--check` never access it. Only an explicitly bound `--ask-api` command can use it from the CLI. |
+| Settings | The selected tab, model names, last saved custom API base URL and API shortcut display label are stored in user preferences. Keep secrets out of these fields. |
 
 **Copy command** writes the quoted application path and `--shortcut` to the general pasteboard. The command excludes the question, model name, answer and credentials. Recopy the command if the app moves.
 
+**Bind & copy** is a separate opt-in for remote shortcuts. A confirmed binding stores the canonical HTTPS base, model and a random nonce in a separate Keychain item. The copied command contains the executable path, `--ask-api` and a binding fingerprint. It contains no API key. Anyone able to run the command under your Mac account can send a prompt to that provider at your expense. Keep the command private, including from clipboard sync and untrusted shortcuts. Rebinding invalidates earlier commands. **Unlink API** disables subsequent invocations. Saving or deleting the bound credential in the app also removes the binding. The app checks the saved destination and fingerprint before accessing the API key. Menu edits alone never redirect an existing command.
+
 The app has no analytics client or conversation database. Questions and answers can remain in the panel until cleared. Use **Clear** after a session. The app uses ephemeral URL sessions, rejects HTTP redirects, limits inputs to 64 KiB and responses to 2 MiB, and does not display raw provider errors. A cancelled request may already have reached the provider.
+
+## Conversation lifetime
+
+Changing the service, address or model, saving or deleting a key in the app, toggling memory or choosing **Clear** resets the conversation. History expires after ten idle minutes. The next request checks the expiry even if the Mac was asleep. A new destination never inherits or restores the old context. Failed and cancelled requests do not create turns. The app never attaches this context to Text Tools, CLI, Siri or diagnostic requests.
+
+The preview window can display sensitive text until closed or replaced. Only use trusted model servers. Review model output before using it. A copied result may be visible to other apps or clipboard sync services.
 
 ## Local boundary
 
