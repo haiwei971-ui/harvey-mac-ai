@@ -1,0 +1,5 @@
+"Ask Local Model" = "询问本机模型";
+"Question" = "问题";
+"What would you like to ask?" = "你想问什么？";
+"Send one question to the local model selected for Siri in Harvey Mac AI." = "向你在 Harvey Mac AI 中为 Siri 选定的本机模型发送一个问题。";
+"Ask ${question}" = "提问 ${question}";

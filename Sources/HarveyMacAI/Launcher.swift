@@ -7,20 +7,19 @@ import SwiftUI
 enum Launcher {
     @MainActor static func main() {
         let args = Array(CommandLine.arguments.dropFirst())
-        if args.isEmpty || args.first?.hasPrefix("-psn_") == true {
+        if args.isEmpty || (args[0].hasPrefix("-") && !args[0].hasPrefix("--")) {
             MenuApp.main()
             return
         }
-        // The Shortcuts entry point never reads the menu's provider or Keychain.
-        guard args.count == 3, ["--ask", "--check"].contains(args[0]),
-              let backend = Backend(rawValue: args[1]), backend.localBase != nil else {
-            fail("Usage: HarveyMacAI --ask|--check ollama|lm-studio MODEL", 64)
+        guard args == ["--shortcut"] ||
+                (args.count == 3 && ["--ask", "--check"].contains(args[0])
+                 && Backend(rawValue: args[1])?.localBase != nil) else {
+            fail("Usage: HarveyMacAI --shortcut | --ask|--check ollama|lm-studio MODEL", 64)
         }
-        let modelName = args[2]
         Task.detached {
             do {
-                let model = try Model(backend: backend, name: modelName)
-                if args[0] == "--check" {
+                if args[0] == "--check", let backend = Backend(rawValue: args[1]) {
+                    let model = try Model(backend: backend, name: args[2])
                     let check = try await LocalCheck.run(model)
                     FileHandle.standardOutput.write(Data((check.report + "\n").utf8))
                     exit(check.hasHan ? 0 : 2)
@@ -34,7 +33,17 @@ enum Launcher {
                 guard data.count <= 65536, let prompt = String(data: data, encoding: .utf8) else {
                     throw HarveyError.badPrompt
                 }
-                let answer = try await Chat.ask(model, prompt: prompt)
+                let answer: String
+                if args == ["--shortcut"] {
+                    // Exercise the compiled intent directly, without Siri or a Shortcuts workflow.
+                    var intent = AskLocalModelIntent()
+                    intent.question = prompt
+                    guard let value = try await intent.perform().value else { throw HarveyError.malformed }
+                    answer = value
+                } else {
+                    guard let backend = Backend(rawValue: args[1]) else { throw HarveyError.badEndpoint }
+                    answer = try await Chat.ask(Model(backend: backend, name: args[2]), prompt: prompt)
+                }
                 FileHandle.standardOutput.write(Data((answer + "\n").utf8))
                 exit(0)
             } catch {

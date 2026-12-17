@@ -6,6 +6,8 @@ func ui(_ en: String, _ zh: String) -> String {
 }
 
 func explain(_ error: Error) -> String {
+    if let failure = error as? ShortcutFailure { return failure.message }
+    if error is CancellationError { return ui("Cancelled.", "已取消。") }
     if let issue = error as? Keychain.Problem {
         switch issue {
         case .missing: return ui("Save an API key for this URL first.", "请先为此地址保存 API 密钥。")
@@ -22,6 +24,10 @@ func explain(_ error: Error) -> String {
     case .badPrompt: return ui("Enter 1–65,536 bytes of text.", "请输入 1 至 65,536 字节的文本。")
     case .cloudModel: return ui("Choose a downloaded Ollama model.", "请选择已下载的 Ollama 模型。")
     case .invalidKey: return ui("Check the API key format.", "请检查 API 密钥格式。")
+    case .noShortcut: return ui("Choose a local model in Harvey Mac AI and click Set for Siri.",
+                                "请在 Harvey Mac AI 中选择本机模型，点击「设为 Siri 模型」。")
+    case .timedOut: return ui("Request timed out. Load the model first or try a shorter question.",
+                              "请求超时。请先加载模型，或缩短问题后重试。")
     case .network: return ui("Check the model server and connection.", "请检查模型服务和网络连接。")
     case .redirect: return ui("Redirect blocked. Check the base URL.", "已阻止重定向，请检查基础地址。")
     case .malformed: return ui("No readable text in the answer.", "返回结果没有可读文本。")

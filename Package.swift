@@ -4,7 +4,8 @@ import PackageDescription
 let package = Package(
     name: "HarveyMacAI",
     platforms: [.macOS(.v13)],
-    products: [.executable(name: "HarveyMacAI", targets: ["HarveyMacAI"])],
+    products: [.library(name: "HarveyCore", targets: ["HarveyCore"]),
+               .executable(name: "HarveyMacAI", targets: ["HarveyMacAI"])],
     targets: [
         .target(name: "HarveyCore"),
         .executableTarget(name: "HarveyMacAI", dependencies: ["HarveyCore"]),

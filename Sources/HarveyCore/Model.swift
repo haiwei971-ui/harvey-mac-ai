@@ -16,7 +16,7 @@ public enum Backend: String, CaseIterable, Codable, Sendable {
 
 public enum HarveyError: Error, Equatable, Sendable {
     case missingModel, badEndpoint, badPrompt, cloudModel, invalidKey
-    case network, redirect, malformed, tooLarge, http(Int)
+    case noShortcut, timedOut, network, redirect, malformed, tooLarge, http(Int)
 }
 
 public struct Model: Sendable, Equatable {

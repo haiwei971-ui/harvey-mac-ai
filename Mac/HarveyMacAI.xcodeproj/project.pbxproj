@@ -1,0 +1,100 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 77;
+	objects = {
+		A10000000000000000000001 = {
+			isa = PBXProject;
+			attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 1600;};
+			buildConfigurationList = A10000000000000000000011;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (en, Base, "zh-Hans",);
+			mainGroup = A10000000000000000000002;
+			packageReferences = (A10000000000000000000008,);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = A10000000000000000000003;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (A10000000000000000000004,);
+		};
+		A10000000000000000000002 = {
+			isa = PBXGroup;
+			children = (A10000000000000000000017, A10000000000000000000006, A10000000000000000000007, A10000000000000000000003,);
+			sourceTree = "<group>";
+		};
+		A10000000000000000000003 = {
+			isa = PBXGroup;
+			children = (A10000000000000000000005,);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000004 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000000012;
+			buildPhases = (A1000000000000000000000B, A1000000000000000000000C, A1000000000000000000000D,);
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (A10000000000000000000006, A10000000000000000000007,);
+			name = HarveyMenu;
+			packageProductDependencies = (A10000000000000000000009,);
+			productName = "Harvey Mac AI";
+			productReference = A10000000000000000000005;
+			productType = "com.apple.product-type.application";
+		};
+		A10000000000000000000005 = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = "Harvey Mac AI.app";
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		A10000000000000000000006 = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ../Sources/HarveyMacAI;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000007 = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000008 = {isa = XCLocalSwiftPackageReference; relativePath = "..";};
+		A10000000000000000000009 = {
+			isa = XCSwiftPackageProductDependency;
+			package = A10000000000000000000008;
+			productName = HarveyCore;
+		};
+		A1000000000000000000000A = {isa = PBXBuildFile; productRef = A10000000000000000000009;};
+		A1000000000000000000000B = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+		A1000000000000000000000C = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (A1000000000000000000000A,); runOnlyForDeploymentPostprocessing = 0;};
+		A1000000000000000000000D = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+		A10000000000000000000011 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (A10000000000000000000013, A10000000000000000000014,);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000000000000000000012 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (A10000000000000000000015, A10000000000000000000016,);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000000000000000000013 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {SDKROOT = macosx; MACOSX_DEPLOYMENT_TARGET = 13.0; SWIFT_VERSION = 5.0; SWIFT_OPTIMIZATION_LEVEL = "-Onone";};
+			name = Debug;
+		};
+		A10000000000000000000014 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {SDKROOT = macosx; MACOSX_DEPLOYMENT_TARGET = 13.0; SWIFT_VERSION = 5.0; SWIFT_COMPILATION_MODE = wholemodule;};
+			name = Release;
+		};
+		A10000000000000000000017 = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = App.xcconfig; sourceTree = "<group>";};
+		A10000000000000000000015 = {isa = XCBuildConfiguration; baseConfigurationReference = A10000000000000000000017; buildSettings = {}; name = Debug;};
+		A10000000000000000000016 = {isa = XCBuildConfiguration; baseConfigurationReference = A10000000000000000000017; buildSettings = {}; name = Release;};
+	};
+	rootObject = A10000000000000000000001;
+}
