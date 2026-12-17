@@ -4,11 +4,15 @@ import AppKit
 /// delegate and menu setup. CLI invocations never create an NSApplication.
 @MainActor
 enum DesktopApplication {
-    static func run(_ delegate: TextService) {
+    // NSApplication.delegate is weak. Own the controller for the entire GUI
+    // process, including the interval when all windows are closed.
+    static let delegate = TextService()
+
+    static func run() {
         let app = NSApplication.shared
         app.setActivationPolicy(.regular)
         app.delegate = delegate
-        withExtendedLifetime(delegate) { app.run() }
+        app.run()
     }
 
     static func installMenus(panel: PanelWindow) {

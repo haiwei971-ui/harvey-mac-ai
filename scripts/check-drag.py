@@ -43,7 +43,7 @@ shutil.copytree("Sources/HarveyMacAI", ui, ignore=shutil.ignore_patterns("Launch
 @main enum Fixture {
     @MainActor static func main() {
         guard Bundle.main.bundleIdentifier == "org.example.dragfixture" else { exit(64) }
-        DesktopApplication.run(TextService())
+        DesktopApplication.run()
     }
 }
 """)

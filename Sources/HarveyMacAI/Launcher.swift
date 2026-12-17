@@ -9,7 +9,7 @@ enum Launcher {
         let args = Array(CommandLine.arguments.dropFirst())
         if args.isEmpty || (args[0].hasPrefix("-") && !args[0].hasPrefix("--")) {
             HarveyShortcuts.updateAppShortcutParameters()
-            DesktopApplication.run(TextService())
+            DesktopApplication.run()
             return
         }
         guard args == ["--shortcut"] ||

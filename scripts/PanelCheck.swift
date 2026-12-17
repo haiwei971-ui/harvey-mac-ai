@@ -13,13 +13,13 @@ final class PanelCheck {
         defaults.set("custom", forKey: "menu.provider")
         defaults.set("https://saved.invalid/v1", forKey: "remote.base")
         defaults.set("saved-model", forKey: "remote.model")
-        let delegate = TextService()
+        let delegate = DesktopApplication.delegate
         Task { @MainActor in
             let test = PanelCheck()
             await test.exercise(delegate)
             await test.reopenAndQuit(delegate)
         }
-        DesktopApplication.run(delegate)
+        DesktopApplication.run()
     }
 
     private func require(_ ok: Bool, _ message: String) {
