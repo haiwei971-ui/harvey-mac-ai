@@ -2,6 +2,7 @@
 import subprocess
 from pathlib import Path
 import threading
+import time
 from http.server import ThreadingHTTPServer
 
 from intent_check import pin
@@ -17,20 +18,27 @@ def test():
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
-            result = subprocess.run(["xcodebuild", "test", "-project", "Mac/HarveyMacAI.xcodeproj",
-                            "-configuration", "Release",
-                            "CONFIGURATION_BUILD_DIR=" + str(Path.home() / "Applications" / "HarveyPreview"),
-                            "-scheme", "HarveyMenu", "-destination", "platform=macOS,arch=arm64",
-                            "-derivedDataPath", ".build/system", "-parallel-testing-enabled", "NO",
-                            "SWIFT_ACTIVE_COMPILATION_CONDITIONS=HARVEY_DISPOSABLE_MAC",
-                            "-only-testing:HarveyUITests/ShortcutTests/testActionInShortcuts"],
-                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=360)
+            products = Path.home() / "Applications" / "HarveyPreview"
+            args = ["xcodebuild", "-project", "Mac/HarveyMacAI.xcodeproj", "-configuration", "Release",
+                    "CONFIGURATION_BUILD_DIR=" + str(products), "-scheme", "HarveyMenu",
+                    "-destination", "platform=macOS,arch=arm64", "-derivedDataPath", ".build/system",
+                    "-parallel-testing-enabled", "NO", "SWIFT_ACTIVE_COMPILATION_CONDITIONS=HARVEY_DISPOSABLE_MAC"]
+            subprocess.run(args + ["build-for-testing"], check=True, timeout=300)
+            app = products / "Harvey Mac AI.app"
+            subprocess.run(["open", str(app)], check=True)
+            time.sleep(4)
+            subprocess.run(["pgrep", "-x", "HarveyMacAI"], check=True)
+            result = subprocess.run(args + ["test-without-building",
+                                    "-only-testing:HarveyUITests/ShortcutTests/testActionInShortcuts"],
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=120)
             print(result.stdout)
             if result.returncode:
-                predicate = ('(process IN {"Shortcuts", "appintentsd", "HarveyMacAI", "siriactionsd", "intentsd"} '
+                predicate = ('(process IN {"linkd", "appintentsd", "HarveyMacAI", "intentsd"} '
                              'OR subsystem BEGINSWITH "com.apple.AppIntents") AND '
                              '(eventMessage CONTAINS[c] "harvey" OR eventMessage CONTAINS[c] "AskLocalModel" '
-                             'OR eventMessage CONTAINS[c] "error domain" OR eventMessage CONTAINS[c] "entitlement")')
+                             'OR eventMessage CONTAINS[c] "signing" OR eventMessage CONTAINS[c] "permission" '
+                             'OR eventMessage CONTAINS[c] "team" OR eventMessage CONTAINS[c] "denied" '
+                             'OR eventMessage CONTAINS[c] "entitlement")')
                 log = subprocess.run(["/usr/bin/log", "show", "--last", "60s", "--style", "compact",
                                       "--info", "--predicate", predicate],
                                      capture_output=True, text=True, timeout=25)
