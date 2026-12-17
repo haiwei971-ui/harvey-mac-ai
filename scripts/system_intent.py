@@ -1,4 +1,4 @@
-"""Ask through Apple's out-of-process App Intents testing framework on a disposable Mac."""
+"""Look up and invoke the app in the Shortcuts editor on a disposable Mac."""
 import subprocess
 from pathlib import Path
 import threading
@@ -26,6 +26,16 @@ def test():
                             "-only-testing:HarveyUITests/ShortcutTests/testActionInShortcuts"],
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=360)
             print(result.stdout)
+            if result.returncode:
+                predicate = ('(process IN {"Shortcuts", "appintentsd", "HarveyMacAI", "siriactionsd", "intentsd"} '
+                             'OR subsystem BEGINSWITH "com.apple.AppIntents") AND '
+                             '(eventMessage CONTAINS[c] "harvey" OR eventMessage CONTAINS[c] "AskLocalModel" '
+                             'OR eventMessage CONTAINS[c] "error domain" OR eventMessage CONTAINS[c] "entitlement")')
+                log = subprocess.run(["/usr/bin/log", "show", "--last", "60s", "--style", "compact",
+                                      "--info", "--predicate", predicate],
+                                     capture_output=True, text=True, timeout=25)
+                for line in log.stdout.splitlines()[-80:]:
+                    print("Intent diagnostic", line[:600])
             result.check_returncode()
             require("PASS Shortcuts action picker discovered Ask Local Model" in result.stdout,
                     "the test must run and find the action, skips will not be accepted")

@@ -1,12 +1,20 @@
 import XCTest
+import AppKit
 
 final class ShortcutTests: XCTestCase {
     #if HARVEY_DISPOSABLE_MAC
     // Only run on a disposable CI desktop. This opens an empty shortcut editor.
     @MainActor
     func testActionInShortcuts() throws {
-        let app = XCUIApplication()
-        app.launch()
+        let url = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Applications/HarveyPreview/Harvey Mac AI.app")
+        let launch = Process()
+        launch.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+        launch.arguments = [url.path]
+        try launch.run()
+        launch.waitUntilExit()
+        XCTAssertEqual(launch.terminationStatus, 0)
+        Thread.sleep(forTimeInterval: 3)
         let shortcuts = XCUIApplication(bundleIdentifier: "com.apple.shortcuts")
         shortcuts.launch()
         let next = shortcuts.buttons["Continue"].firstMatch

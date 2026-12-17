@@ -1,4 +1,5 @@
 import AppKit
+import AppIntents
 import Foundation
 import HarveyCore
 import SwiftUI
@@ -60,6 +61,10 @@ enum Launcher {
 }
 
 struct MenuApp: App {
+    init() {
+        HarveyShortcuts.updateAppShortcutParameters()
+    }
+
     var body: some Scene {
         MenuBarExtra("Harvey Mac AI", systemImage: "bubble.left.and.text.bubble.right") {
             Panel()

@@ -47,7 +47,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				GENERATE_INFOPLIST_FILE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "io.github.haiwei971-ui.harvey-mac-ai.uitests";
 				PRODUCT_NAME = HarveyUITests;
 				TEST_TARGET_NAME = HarveyMenu;
@@ -60,7 +60,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				GENERATE_INFOPLIST_FILE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "io.github.haiwei971-ui.harvey-mac-ai.uitests";
 				PRODUCT_NAME = HarveyUITests;
 				TEST_TARGET_NAME = HarveyMenu;
