@@ -18,6 +18,16 @@ open "dist/Harvey Mac AI.app"
 
 Open the speech bubble in your menu bar. Start a local model server and enter its exact model ID. Ollama uses port 11434 and LM Studio uses 1234. For Remote, supply the HTTPS base URL including any API version path and save your bearer token to Keychain. The app appends `/chat/completions`. For local models, choose **Check Mac** to request a fixed Chinese reply. The report contains no prompt, answer or model ID. `han=yes` confirms Han characters were present. For remote models, **Test** sends a short fixed prompt, which may incur a charge.
 
+## Process a selection
+
+Place the app in Applications and launch it. Select text in a Services-compatible app, then choose **Services → Harvey Mac AI → Translate, Polish or Summarize**. Alternatively, open **Text Tools** from the menu bar and paste or enter your own text. Check the text, local model and output language. Click **Process locally**, review the result, then choose **Copy result**. The original document stays unchanged. Only Ollama and LM Studio are available here.
+
+Translation and summaries support English and Simplified Chinese. Polishing keeps the original languages. Changing the selection or closing the window drops the pending result. Text Tools never imports the menu conversation.
+
+## Ask follow-up questions
+
+Select a model and turn on **Remember turns** before typing. Up to four completed exchanges stay in memory, with a 32 KiB history budget and a combined 64 KiB input limit. The oldest full pairs drop first. A remote service receives the retained context along with the next question. Changing the server, address, model or stored credential clears history and turns the option off. The same happens on **Clear** or after ten minutes of inactivity. Toggling the option resets the current input and reply. Shortcuts, diagnostics and the CLI stay single-turn.
+
 ## Set up a voice shortcut
 
 1. Move the app to Applications, open it, select a local model, and choose **Check Mac**. Click **Set for Siri**. The Siri row shows the saved destination. Changing the menu model or selecting Remote leaves it unchanged. **Unlink** clears it.
@@ -35,8 +45,8 @@ printf '%s' 'What is a unit test?' | "$app" --ask ollama 'YOUR_MODEL_ID'
 
 ## What the preview covers
 
-Each request contains one question. A network error stops the request. Harvey never switches providers automatically. A server on your Mac may still forward requests, and Siri may use Apple services. Check [data handling](../SECURITY.md) before using sensitive text.
+By default the menu sends one question. A network error stops the request. Harvey never switches providers automatically. A server on your Mac may still forward requests, and Siri may use Apple services. Check [data handling](../SECURITY.md) before using sensitive text.
 
 The ad hoc build lacks a signing team. A previous test showed the action in Shortcuts, but the system could not connect to the app. Native invocation, real LM Studio and hands-free Siri on mainland China Macs running macOS 27.3 or later still need [device testing](https://github.com/haiwei971-ui/harvey-mac-ai/issues/1).
 
-The arm64 artifact labeled `build-only` has passed compilation and bundle checks only. The `preview` label additionally requires a compatible host to launch the app and run live Ollama inference. Neither artifact is Developer ID signed or notarized. If macOS blocks it, keep system protections enabled and build from source.
+The arm64 artifact labeled `build-only` has passed compilation and bundle checks. Separate core tests run on the host without launching the app. The `preview` label additionally requires a compatible host to launch the app and run live Ollama inference. Neither artifact is Developer ID signed or notarized. If macOS blocks it, keep system protections enabled and build from source.

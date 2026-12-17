@@ -4,7 +4,9 @@ Harvey Mac AI is a development preview. Use synthetic input for testing.
 
 | Data | Where it goes |
 | --- | --- |
-| Question | One model request to the displayed destination. Each request contains only the current turn. |
+| Question | The displayed destination receives only the current question by default. Enabling **Remember turns** also sends the retained context to that destination. |
+| Selected text | macOS supplies the text through the Services pasteboard. The app neither polls the clipboard nor captures the screen. After **Process locally**, a separate request sends only a task instruction and the edited text to a loopback model. **Copy result** writes the preview to the general pasteboard. |
+| Conversation | The menu keeps up to four completed turns in memory for one backend, normalized base URL and model. The history limit is 32 KiB and the input limit including history is 64 KiB. |
 | Test prompt | A fixed short string sent to the selected model. The question field is excluded. |
 | Local check | The fixed diagnostic prompt goes to the selected loopback server. The report shows OS version, process architecture, UI language, backend type, elapsed time and text detection flags. It is not uploaded. |
 | Siri selection | **Set for Siri** stores a separate local provider and model ID in user preferences. The action accepts one question and no address or credentials. **Unlink** clears this selection. Existing scripts with explicit model arguments still work. |
@@ -15,6 +17,12 @@ Harvey Mac AI is a development preview. Use synthetic input for testing.
 **Copy command** writes the quoted application path and `--shortcut` to the general pasteboard. The command excludes the question, model name, answer and credentials. Recopy the command if the app moves.
 
 The app has no analytics client or conversation database. Questions and answers can remain in the panel until cleared. Use **Clear** after a session. The app uses ephemeral URL sessions, rejects HTTP redirects, limits inputs to 64 KiB and responses to 2 MiB, and does not display raw provider errors. A cancelled request may already have reached the provider.
+
+## Conversation lifetime
+
+Changing the service, address or model, saving or deleting a key in the app, toggling memory or choosing **Clear** resets the conversation. History expires after ten idle minutes. The next request checks the expiry even if the Mac was asleep. A new destination never inherits or restores the old context. Failed and cancelled requests do not create turns. The app never attaches this context to Text Tools, CLI, Siri or diagnostic requests.
+
+The preview window can display sensitive text until closed or replaced. Only use trusted model servers. Review model output before using it. A copied result may be visible to other apps or clipboard sync services.
 
 ## Local boundary
 
