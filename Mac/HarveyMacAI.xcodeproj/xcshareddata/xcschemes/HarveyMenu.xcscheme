@@ -7,10 +7,7 @@
          </BuildActionEntry>
       </BuildActionEntries>
    </BuildAction>
-   <TestAction buildConfiguration="Debug" shouldUseLaunchSchemeArgsEnv="NO">
-      <EnvironmentVariables>
-         <EnvironmentVariable key="HARVEY_DISPOSABLE_MAC" value="$(HARVEY_DISPOSABLE_MAC)" isEnabled="YES"/>
-      </EnvironmentVariables>
+   <TestAction buildConfiguration="Debug" shouldUseLaunchSchemeArgsEnv="YES">
       <Testables>
          <TestableReference skipped="NO" parallelizable="NO">
             <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="B10000000000000000000004" BuildableName="HarveyUITests.xctest" BlueprintName="HarveyUITests" ReferencedContainer="container:HarveyMacAI.xcodeproj"/>

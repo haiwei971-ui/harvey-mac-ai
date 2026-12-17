@@ -16,12 +16,16 @@ def test():
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
-            subprocess.run(["xcodebuild", "test", "-project", "Mac/HarveyMacAI.xcodeproj",
+            result = subprocess.run(["xcodebuild", "test", "-project", "Mac/HarveyMacAI.xcodeproj",
                             "-scheme", "HarveyMenu", "-destination", "platform=macOS,arch=arm64",
                             "-derivedDataPath", ".build/system", "-parallel-testing-enabled", "NO",
-                            "HARVEY_DISPOSABLE_MAC=1",
+                            "SWIFT_ACTIVE_COMPILATION_CONDITIONS=HARVEY_DISPOSABLE_MAC",
                             "-only-testing:HarveyUITests/ShortcutTests/testActionInShortcuts"],
-                           check=True, timeout=360)
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=360)
+            print(result.stdout)
+            result.check_returncode()
+            require("PASS Shortcuts action picker discovered Ask Local Model" in result.stdout,
+                    "the test must run and find the action, skips will not be accepted")
             require(not server.seen, "inserting a shortcut submitted an unexpected request")
         finally:
             server.shutdown()
