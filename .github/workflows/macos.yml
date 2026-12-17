@@ -1,7 +1,7 @@
 name: macOS
 on:
   push:
-    branches: [main, feature/native-app-intents]
+    branches: [main, feature/selection-and-chat]
   pull_request:
   workflow_dispatch:
 

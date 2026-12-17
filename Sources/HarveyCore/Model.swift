@@ -69,9 +69,22 @@ public struct Model: Sendable, Equatable {
 
     public var endpoint: URL { base.appendingPathComponent("chat/completions") }
 
+    public static let inputLimit = 64 * 1024
+
+    static func validate(_ prompt: String) throws -> String {
+        guard prompt.utf8.count <= inputLimit else { throw HarveyError.badPrompt }
+        let text = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { throw HarveyError.badPrompt }
+        return text
+    }
+
     public func request(prompt: String, key: String? = nil) throws -> URLRequest {
-        let trimmed = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, prompt.utf8.count <= 64 * 1024 else { throw HarveyError.badPrompt }
+        try build(prompt: prompt, key: key, previous: [])
+    }
+
+    func build(prompt: String, key: String?, previous: [[String: String]],
+               preserveSpacing: Bool = false) throws -> URLRequest {
+        let trimmed = try Self.validate(prompt)
         var request = URLRequest(url: endpoint, cachePolicy: .reloadIgnoringLocalCacheData,
                                  timeoutInterval: 60)
         request.httpMethod = "POST"
@@ -83,10 +96,10 @@ public struct Model: Sendable, Equatable {
             }
             request.setValue("Bearer " + key, forHTTPHeaderField: "Authorization")
         }
-        // One turn only. There is no hidden transcript to carry across destinations.
+        let current = ["role": "user", "content": preserveSpacing ? prompt : trimmed]
         request.httpBody = try JSONSerialization.data(withJSONObject: [
             "model": name, "stream": false,
-            "messages": [["role": "user", "content": trimmed]]
+            "messages": previous + [current]
         ] as [String: Any])
         return request
     }

@@ -61,13 +61,15 @@ enum Launcher {
 }
 
 struct MenuApp: App {
+    @NSApplicationDelegateAdaptor(TextService.self) private var services
+
     init() {
         HarveyShortcuts.updateAppShortcutParameters()
     }
 
     var body: some Scene {
         MenuBarExtra("Harvey Mac AI", systemImage: "bubble.left.and.text.bubble.right") {
-            Panel()
+            Panel(openTextTools: { services.open() })
         }
         .menuBarExtraStyle(.window)
     }

@@ -37,8 +37,21 @@ public enum Chat {
 
     public static func ask(_ model: Model, prompt: String, key: String? = nil,
                            timeout: TimeInterval = 90) async throws -> String {
+        try await send(model.request(prompt: prompt, key: key),
+                       local: model.backend.localBase != nil, timeout: timeout)
+    }
+
+    public static func answer(_ turn: ChatTurn, key: String? = nil) async throws -> String {
+        try await send(turn.request(key: key), local: turn.isLocal)
+    }
+
+    public static func process(_ selection: Selection, with model: Model) async throws -> String {
+        try await send(selection.request(for: model), local: true)
+    }
+
+    private static func send(_ payload: URLRequest, local: Bool, timeout: TimeInterval = 90) async throws -> String {
         try Task.checkCancellation()
-        var request = try model.request(prompt: prompt, key: key)
+        var request = payload
         request.timeoutInterval = min(request.timeoutInterval, timeout)
         let config = URLSessionConfiguration.ephemeral
         config.httpCookieStorage = nil
@@ -46,7 +59,7 @@ public enum Chat {
         config.urlCache = nil
         config.urlCredentialStorage = nil
         config.timeoutIntervalForResource = timeout
-        if model.backend != .remote { config.connectionProxyDictionary = [:] }
+        if local { config.connectionProxyDictionary = [:] }
         let session = URLSession(configuration: config, delegate: NoRedirects(), delegateQueue: nil)
         defer { session.invalidateAndCancel() }
         do {

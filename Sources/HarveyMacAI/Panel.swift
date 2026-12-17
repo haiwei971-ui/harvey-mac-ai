@@ -3,6 +3,9 @@ import AppKit
 import HarveyCore
 
 struct Panel: View {
+    let openTextTools: () -> Void
+    @State private var conversation = Conversation()
+    @State private var expiry: Task<Void, Never>?
     @State private var backend = Backend.ollama
     @AppStorage("ollama.model") private var ollamaName = ""
     @AppStorage("studio.model") private var studioName = ""
@@ -35,6 +38,7 @@ struct Panel: View {
             HStack {
                 Label("Harvey Mac AI", systemImage: "sparkles").font(.headline)
                 Spacer()
+                Button(ui("Text Tools", "文本工具"), action: openTextTools).controlSize(.small)
                 Button(ui("Quit", "退出")) { NSApplication.shared.terminate(nil) }
                     .buttonStyle(.plain).foregroundStyle(.secondary)
             }
@@ -53,10 +57,7 @@ struct Panel: View {
                 if backend == .remote { credentials }
                 TextField(ui("Model ID", "模型标识"), text: modelName)
                     .textFieldStyle(.roundedBorder)
-                    .onChange(of: modelName.wrappedValue) {
-                        answer = ""
-                        status = ""
-                    }
+                    .onChange(of: modelName.wrappedValue) { clear() }
                 Label(destination, systemImage: backend == .remote ? "network" : "desktopcomputer")
                     .font(.caption.monospaced()).textSelection(.enabled)
                     .foregroundStyle(backend == .remote ? Color.orange : Color.secondary)
@@ -80,7 +81,22 @@ struct Panel: View {
             }
             .disabled(job != nil)
             Divider()
-            Text(ui("Question", "提问")).font(.subheadline.weight(.semibold))
+            HStack {
+                Text(ui("Question", "提问")).font(.subheadline.weight(.semibold))
+                Spacer()
+                Toggle(ui("Remember turns", "多轮对话"), isOn: Binding(
+                    get: { conversation.enabled },
+                    set: { enabled in
+                        clear()
+                        conversation.reset(enabled: enabled)
+                    }
+                )).toggleStyle(.switch).controlSize(.small).disabled(job != nil)
+            }
+            if conversation.enabled {
+                Text(ui("Up to 4 turns · 10 min idle limit", "最多 4 轮 · 闲置 10 分钟清空")
+                     + " · \(conversation.count)/4")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             TextEditor(text: $prompt)
                 .font(.body).frame(height: 66).padding(5)
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.3)))
@@ -88,7 +104,10 @@ struct Panel: View {
             HStack {
                 if job != nil {
                     ProgressView().controlSize(.small)
-                    Button(ui("Cancel", "取消")) { job?.cancel() }
+                    Button(ui("Cancel", "取消")) {
+                        conversation.cancel()
+                        job?.cancel()
+                    }
                 } else {
                     Button(backend == .remote ? ui("Test", "测试连接") : ui("Check Mac", "本机自检")) {
                         send(test: true)
@@ -180,6 +199,7 @@ struct Panel: View {
             let base = try Model.remoteURL(address)
             if remove {
                 try Keychain.remove(for: base)
+                clear()
                 if savedBase == base.absoluteString { savedBase = "" }
                 status = ui("Key removed.", "密钥已移除。")
             } else {
@@ -187,6 +207,7 @@ struct Panel: View {
                 let check = try Model(backend: .remote, name: "validation", remoteBase: address)
                 _ = try check.request(prompt: "validation", key: secret)
                 try Keychain.save(secret, for: base)
+                clear()
                 savedBase = base.absoluteString
                 status = ui("Saved to Keychain.", "已保存到钥匙串。")
             }
@@ -195,9 +216,25 @@ struct Panel: View {
     }
 
     private func clear() {
+        job?.cancel()
+        expiry?.cancel()
+        expiry = nil
+        conversation.reset()
         prompt = ""
         answer = ""
         status = ""
+    }
+
+    private func scheduleExpiry() {
+        expiry?.cancel()
+        guard let deadline = conversation.deadline else { return }
+        expiry = Task { @MainActor in
+            do { try await ContinuousClock().sleep(until: deadline) } catch { return }
+            guard !Task.isCancelled, conversation.expire() else { return }
+            answer = ""
+            prompt = ""
+            status = ui("History cleared after 10 minutes.", "闲置 10 分钟，已清空对话。")
+        }
     }
 
     private func send(test: Bool) {
@@ -208,8 +245,13 @@ struct Panel: View {
         do {
             let model = try Model(backend: backend, name: modelName.wrappedValue, remoteBase: address)
             let key = model.backend == .remote ? try Keychain.read(for: model.base) : nil
+            let turn = test ? nil : try conversation.begin(question, for: model)
+            if !test { scheduleExpiry() }
             job = Task { @MainActor in
-                defer { job = nil }
+                defer {
+                    job = nil
+                    if !test { scheduleExpiry() }
+                }
                 do {
                     if test && model.backend.localBase != nil {
                         let check = try await LocalCheck.run(model)
@@ -220,14 +262,19 @@ struct Panel: View {
                         answer = check.report
                         return
                     }
-                    let text = try await Chat.ask(model, prompt: question, key: key)
-                    try Task.checkCancellation()
-                    if test {
-                        status = ui("Model returned text.", "模型已返回文本。")
-                    } else {
+                    if let turn {
+                        let text = try await Chat.answer(turn, key: key)
+                        try Task.checkCancellation()
+                        guard conversation.finish(turn, answer: text) else { return }
                         answer = text
+                        if conversation.enabled { prompt = "" }
+                    } else {
+                        _ = try await Chat.ask(model, prompt: question, key: key)
+                        try Task.checkCancellation()
+                        status = ui("Model returned text.", "模型已返回文本。")
                     }
                 } catch {
+                    if !test { conversation.cancel() }
                     status = Task.isCancelled ? ui("Cancelled.", "已取消。") : explain(error)
                 }
             }
