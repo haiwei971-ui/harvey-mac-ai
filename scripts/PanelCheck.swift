@@ -48,7 +48,7 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
             await settle()
         }
         print("Fixture active=\(NSApp.isActive) key=\(window.isKeyWindow) visible=\(window.isVisible) " +
-              "canBecomeKey=\(window.canBecomeKeyWindow)")
+              "canBecomeKey=\(window.canBecomeKey)")
     }
 
     private func exercise() async {
