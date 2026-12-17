@@ -4,6 +4,69 @@
 	classes = {};
 	objectVersion = 77;
 	objects = {
+		B10000000000000000000004 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B10000000000000000000012;
+			buildPhases = (B1000000000000000000000B, B1000000000000000000000C, B1000000000000000000000D,);
+			buildRules = ();
+			dependencies = (B10000000000000000000007,);
+			fileSystemSynchronizedGroups = (B10000000000000000000006,);
+			name = HarveyUITests;
+			productName = HarveyUITests;
+			productReference = B10000000000000000000005;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		B10000000000000000000005 = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.cfbundle;
+			includeInIndex = 0;
+			path = HarveyUITests.xctest;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		B10000000000000000000006 = {isa = PBXFileSystemSynchronizedRootGroup; path = UITests; sourceTree = "<group>";};
+		B10000000000000000000007 = {isa = PBXTargetDependency; target = A10000000000000000000004; targetProxy = B10000000000000000000008;};
+		B10000000000000000000008 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000001;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000004;
+			remoteInfo = HarveyMenu;
+		};
+		B1000000000000000000000B = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+		B1000000000000000000000C = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+		B1000000000000000000000D = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+		B10000000000000000000012 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (B10000000000000000000015, B10000000000000000000016,);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B10000000000000000000015 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.haiwei971-ui.harvey-mac-ai.uitests";
+				PRODUCT_NAME = HarveyUITests;
+				TEST_TARGET_NAME = HarveyMenu;
+			};
+			name = Debug;
+		};
+		B10000000000000000000016 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.haiwei971-ui.harvey-mac-ai.uitests";
+				PRODUCT_NAME = HarveyUITests;
+				TEST_TARGET_NAME = HarveyMenu;
+			};
+			name = Release;
+		};
 		A10000000000000000000001 = {
 			isa = PBXProject;
 			attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 1600;};
@@ -17,16 +80,16 @@
 			productRefGroup = A10000000000000000000003;
 			projectDirPath = "";
 			projectRoot = "";
-			targets = (A10000000000000000000004,);
+			targets = (A10000000000000000000004, B10000000000000000000004,);
 		};
 		A10000000000000000000002 = {
 			isa = PBXGroup;
-			children = (A10000000000000000000017, A10000000000000000000006, A10000000000000000000007, A10000000000000000000003,);
+			children = (B10000000000000000000006, A10000000000000000000017, A10000000000000000000006, A10000000000000000000007, A10000000000000000000003,);
 			sourceTree = "<group>";
 		};
 		A10000000000000000000003 = {
 			isa = PBXGroup;
-			children = (A10000000000000000000005,);
+			children = (A10000000000000000000005, B10000000000000000000005,);
 			name = Products;
 			sourceTree = "<group>";
 		};
@@ -84,12 +147,12 @@
 		};
 		A10000000000000000000013 = {
 			isa = XCBuildConfiguration;
-			buildSettings = {SDKROOT = macosx; MACOSX_DEPLOYMENT_TARGET = 13.0; SWIFT_VERSION = 5.0; SWIFT_OPTIMIZATION_LEVEL = "-Onone";};
+			buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; SDKROOT = macosx; MACOSX_DEPLOYMENT_TARGET = 13.0; SWIFT_VERSION = 5.0; SWIFT_OPTIMIZATION_LEVEL = "-Onone";};
 			name = Debug;
 		};
 		A10000000000000000000014 = {
 			isa = XCBuildConfiguration;
-			buildSettings = {SDKROOT = macosx; MACOSX_DEPLOYMENT_TARGET = 13.0; SWIFT_VERSION = 5.0; SWIFT_COMPILATION_MODE = wholemodule;};
+			buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; SDKROOT = macosx; MACOSX_DEPLOYMENT_TARGET = 13.0; SWIFT_VERSION = 5.0; SWIFT_COMPILATION_MODE = wholemodule;};
 			name = Release;
 		};
 		A10000000000000000000017 = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = App.xcconfig; sourceTree = "<group>";};

@@ -28,6 +28,8 @@ jobs:
         run: bash scripts/build-app.sh
       - name: Exercise Shortcuts command with local fixtures
         run: python3 scripts/smoke.py
+      - name: Run the packaged App Intent against a private fixture
+        run: python3 scripts/intent_check.py
       - name: Check Keychain isolation across fresh processes with dummy values
         shell: bash
         run: |
@@ -40,7 +42,7 @@ jobs:
             "$probe" "$id" "$phase"
           done
       - name: Archive the tested app and verify the extracted copy
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        if: github.event_name == 'push'
         shell: bash
         run: |
           set -euo pipefail
@@ -53,7 +55,7 @@ jobs:
           codesign --verify --strict "$RUNNER_TEMP/preview/Harvey Mac AI.app"
           cmp "Harvey Mac AI.app/Contents/MacOS/HarveyMacAI" "$RUNNER_TEMP/preview/Harvey Mac AI.app/Contents/MacOS/HarveyMacAI"
       - name: Verify launch and live local inference in the extracted app
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        if: github.event_name == 'push'
         shell: bash
         run: |
           set -euo pipefail
@@ -70,3 +72,15 @@ jobs:
             dist/SHA256SUMS
           if-no-files-found: error
           retention-days: 14
+
+  system-intent:
+    runs-on: xcode-27
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Show macOS and Xcode versions
+        run: sw_vers && xcodebuild -version
+      - name: Discover and run the action over the system App Intents infrastructure
+        run: python3 scripts/system_intent.py

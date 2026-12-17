@@ -12,3 +12,5 @@ xcuserdata/
 *.app/
 *.dmg
 dist/
+
+__pycache__/

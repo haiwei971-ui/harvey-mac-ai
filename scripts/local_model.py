@@ -13,6 +13,8 @@ import time
 import urllib.request
 from pathlib import Path
 
+from intent_check import invoke_action, pin
+
 VERSION = "0.40.23"
 SHA256 = "db9a87f4340ab65a2231d728f15a44cb63532c6882994dc3bdb16469e53093ed"
 URL = f"https://github.com/ollama/ollama/releases/download/v{VERSION}/ollama-darwin.tgz"
@@ -103,6 +105,11 @@ def test(root):
             require(MODEL.encode() not in diagnostic.stdout and PROMPT.encode() not in diagnostic.stdout,
                     "diagnostic report exposed input")
             print("PASS built-in diagnostic against the loaded model")
+            pin("ollama", MODEL)
+            action = invoke_action(APP, PROMPT.encode())
+            require(action.returncode == 0, f"intent failed: {action.stderr.decode()[:160]}")
+            require(re.search(r"[\u4e00-\u9fff]", action.stdout.decode()), "no Han text in intent response")
+            print("PASS AskLocalModelIntent.perform returned Han text from live Ollama")
         except Exception:
             # Only report known failure categories, never raw server logs.
             errors = (root / "server.log").read_text(errors="replace").lower()
@@ -123,7 +130,9 @@ def test(root):
     failure = ask()
     require(failure.returncode == 1 and not failure.stdout and failure.stderr,
             "server-down test expected exit 1 and no answer")
-    print("PASS after actual Ollama shutdown: exit 1, no answer")
+    action = invoke_action(APP, PROMPT.encode())
+    require(action.returncode == 1 and not action.stdout and action.stderr, "unexpected intent fallback")
+    print("PASS CLI and intent after actual Ollama shutdown: exit 1, no answer")
 
 
 if __name__ == "__main__":

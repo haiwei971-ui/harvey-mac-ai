@@ -36,7 +36,7 @@ enum Launcher {
                 let answer: String
                 if args == ["--shortcut"] {
                     // Exercise the compiled intent directly, without Siri or a Shortcuts workflow.
-                    var intent = AskLocalModelIntent()
+                    let intent = AskLocalModelIntent()
                     intent.question = prompt
                     guard let value = try await intent.perform().value else { throw HarveyError.malformed }
                     answer = value
