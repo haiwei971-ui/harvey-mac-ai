@@ -51,6 +51,17 @@ final class PanelCheck {
         require(false, "app did not acquire focus")
     }
 
+    private func waitForClose(_ owner: PanelWindow) async {
+        for _ in 0..<12 {
+            await settle()
+            if owner.window?.isVisible == false && owner.draft.secret.isEmpty { break }
+        }
+        require(owner.window != nil, "main panel was released")
+        require(owner.window?.isVisible == false, "window remained visible after close")
+        require(owner.draft.secret.isEmpty, "draft key was not cleared by close")
+        require(NSApp.modalWindow == nil, "modal window after close")
+    }
+
     private func exercise(_ delegate: TextService) async {
         let defaults = UserDefaults.standard
         let owner = delegate.mainPanel
@@ -116,6 +127,8 @@ final class PanelCheck {
         require(draft.secret.isEmpty, "key leaked across API paths")
         draft.secret = "fixture-second"
         other.close()
+        await settle()
+        require(first.isKeyWindow && first.styleMask.contains(.closable), "not ready to close")
         first.performClose(nil)
     }
 
@@ -123,8 +136,7 @@ final class PanelCheck {
     private func reopenAndQuit(_ delegate: TextService) async {
         let owner = delegate.mainPanel
         let draft = owner.draft
-        await settle()
-        require(owner.window?.isVisible == false && draft.secret.isEmpty, "close did not clear key")
+        await waitForClose(owner)
         guard let status = owner.statusButton else { exit(4) }
         let original = owner.window.map(ObjectIdentifier.init)
         for i in 0..<6 {
@@ -142,8 +154,8 @@ final class PanelCheck {
             }.count == 1, "modal or duplicate main window")
             draft.secret = "dummy"
             owner.window?.performClose(nil)
-            await settle()
-            require(owner.window?.isVisible == false && draft.secret.isEmpty, "close failed")
+            await waitForClose(owner)
+            print("PASS reopen cycle \(i+1)")
         }
         print("PASS six red-button closes and reopens via status item and Launch Services")
         draft.secret = "fixture-third"

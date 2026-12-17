@@ -70,7 +70,7 @@ final class PanelWindow: NSObject, NSWindowDelegate {
         guard !pendingShow else { return }
         pendingShow = true
         DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
+            guard let self, self.pendingShow else { return }
             self.pendingShow = false
             self.showMainPanel()
         }
@@ -105,6 +105,7 @@ final class PanelWindow: NSObject, NSWindowDelegate {
         guard let closing = notification.object as? NSWindow, closing === window else { return }
         // Do not release a window or its hosting controller while AppKit is
         // unwinding a close event. Reuse this non-releasing window on reopen.
+        pendingShow = false
         if !draft.secret.isEmpty { draft.secret = "" }
         draft.didClose.send()
     }
