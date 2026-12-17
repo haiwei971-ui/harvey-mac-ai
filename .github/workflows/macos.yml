@@ -28,6 +28,17 @@ jobs:
         run: bash scripts/build-app.sh
       - name: Exercise Shortcuts command with local fixtures
         run: python3 scripts/smoke.py
+      - name: Check Keychain isolation across fresh processes with dummy values
+        shell: bash
+        run: |
+          set -euo pipefail
+          probe="$RUNNER_TEMP/harvey-keychain-check"
+          swiftc Sources/HarveyMacAI/Keychain.swift scripts/KeychainCheck.swift -o "$probe"
+          id="$(uuidgen)"
+          trap '"$probe" "$id" cleanup' EXIT
+          for phase in write replace delete confirm; do
+            "$probe" "$id" "$phase"
+          done
       - name: Archive the tested app and verify the extracted copy
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         shell: bash

@@ -1,5 +1,6 @@
 """CI only. Exercise the shipped CLI with a real, disposable Ollama and Qwen."""
 import hashlib
+import http.client
 import json
 import os
 import platform
@@ -61,12 +62,19 @@ def test(root):
     with (root / "server.log").open("wb") as log:
         proc = subprocess.Popen([binary, "serve"], env=env, cwd=root, stdout=log, stderr=log)
         try:
-            for _ in range(100):
+            # Ollama can bind the socket while still discovering compute backends.
+            deadline = time.monotonic() + 90
+            while True:
                 require(proc.poll() is None, "Ollama exited during startup")
-                if not is_down():
+                try:
+                    version = api("version")["version"]
                     break
-                time.sleep(0.2)
-            require(api("version")["version"] == VERSION, "unexpected server version")
+                except (OSError, http.client.HTTPException):
+                    if time.monotonic() >= deadline:
+                        raise
+                    time.sleep(0.5)
+            require(version == VERSION, "unexpected server version")
+            print("Ollama HTTP API ready", flush=True)
             pull = subprocess.run([binary, "pull", MODEL], env=env, cwd=root, timeout=360,
                                   stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
             if pull.returncode:
@@ -84,6 +92,14 @@ def test(root):
             require(re.search(r"[\u4e00-\u9fff]", text), "no Chinese characters in answer")
             require(any(m["digest"] == digests[0] for m in api("ps")["models"]), "model not resident")
             print(f"PASS local inference, Han text received, {elapsed:.2f}s, expected term present: {'水果' in text}")
+        except Exception:
+            # Only report known failure categories, never raw server logs.
+            errors = (root / "server.log").read_text(errors="replace").lower()
+            known = ("no metal", "metal device", "no compatible", "panic:", "failed to load",
+                     "no such file", "out of memory", "forbidden", "not found", "timeout",
+                     "llama runner", "signal: killed", "unsupported", "manifest", "unauthorized")
+            print("Server diagnostics:", [x for x in known if x in errors], flush=True)
+            raise
         finally:
             if proc.poll() is None:
                 proc.terminate()
