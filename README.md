@@ -3,15 +3,15 @@
 [![macOS build and tests](https://github.com/haiwei971-ui/harvey-mac-ai/actions/workflows/macos.yml/badge.svg?branch=main)](https://github.com/haiwei971-ui/harvey-mac-ai/actions/workflows/macos.yml)
 **开发预览** · macOS 13+ · SwiftUI · [English](docs/English.md)
 
-在 Mac 菜单栏向自己的模型提问。可以选用本机 Ollama、LM Studio，或手动配置支持 OpenAI Chat Completions 的 HTTPS 服务。想通过 Siri 提问时，可以创建一条名为「问我的模型」的快捷指令。
+在 Mac 菜单栏向自己的模型提问。可以选用本机 Ollama、LM Studio，或手动配置支持 OpenAI Chat Completions 的 HTTPS 服务。在「快捷指令」中添加 **询问本机模型**，就能把回答交给下一步显示或朗读，无需编写 Shell 脚本。
 
-应用面向包括国行 Mac 在内的用户。菜单栏功能不依赖 Apple 智能或千问扩展，无需更改系统地区、代理、证书信任或 SIP。快捷指令需要手动配置，只处理你明确交给它的问题。Siri 的默认回答和苹果原生写作工具保持原样。
+应用面向包括国行 Mac 在内的用户。菜单栏功能不依赖 Apple 智能或千问扩展，无需更改系统地区、代理、证书信任或 SIP。原生动作只处理你明确交给它的问题。Siri 的默认回答和苹果原生写作工具保持原样。
 
 [构建与运行](#构建与运行) · [国行 Mac 自检](docs/DeviceCheck.md) · [使用 Siri](docs/Shortcuts.md) · [立项与路线图](docs/Project.md) · [隐私边界](SECURITY.md)
 
 ## 构建与运行
 
-准备一台运行 macOS 13 或更新版本的 Mac，安装含 Swift 5.9 或更新版本的 Xcode 或命令行工具。首次使用建议从源码构建。
+应用最低部署目标为 macOS 13。源码构建需在支持完整 Xcode 16 或更新版本的 Mac 上进行。选好 Xcode 并完成首次启动，确保 `xcodebuild -version` 能显示版本。仅安装命令行工具无法生成系统所需的动作数据。
 
 ```bash
 git clone https://github.com/haiwei971-ui/harvey-mac-ai.git
@@ -33,14 +33,11 @@ open "dist/Harvey Mac AI.app"
 
 ## 通过 Siri 提问
 
-先在终端验证本机接口。把 `YOUR_MODEL_ID` 换成本机模型名，LM Studio 用户把 `ollama` 改为 `lm-studio`。
+1. 在 Ollama 或 LM Studio 下点「本机自检」，确认模型可用，再点 **设为 Siri 模型**。
+2. 打开「快捷指令」，新建指令并搜索 **询问本机模型**。输入一个问题，加上「显示结果」并运行。
+3. 想用中文口令时，按[语音配置指南](docs/Shortcuts.md)将指令命名为「问我的模型」，用「请求输入」提供问题。
 
-```bash
-printf '%s' '用一句话解释什么是单元测试。' | \
-  "dist/Harvey Mac AI.app/Contents/MacOS/HarveyMacAI" --ask ollama 'YOUR_MODEL_ID'
-```
-
-然后按照[快捷指令配置指南](docs/Shortcuts.md)添加「请求输入」「运行 Shell 脚本」「显示结果」。激活 Siri，说「问我的模型」，再按提示提问。快捷指令只连接本机服务，不读取菜单栏的远程密钥。
+切换菜单栏服务不会改变 Siri 的选择。要停用绑定，点「解除绑定」。动作仅向本机服务发送当前问题，网络超时为 20 秒，不读取远程密钥。Siri 听写及本机服务自身的联网行为由各自设置决定。旧版 `--ask` 命令仍可用。
 
 **验证范围**　Apple 芯片测试机已验证 Ollama 真实中文推理、停止服务后的错误处理和钥匙串隔离。LM Studio 已通过模拟接口测试。国行 Mac 的语音流程、真实 LM Studio、菜单栏交互及钥匙串授权仍需[实机验收](https://github.com/haiwei971-ui/harvey-mac-ai/issues/1)。
 

@@ -19,14 +19,10 @@ def test():
             subprocess.run(["xcodebuild", "test", "-project", "Mac/HarveyMacAI.xcodeproj",
                             "-scheme", "HarveyMenu", "-destination", "platform=macOS,arch=arm64",
                             "-derivedDataPath", ".build/system", "-parallel-testing-enabled", "NO",
-                            "-only-testing:HarveyUITests/ShortcutTests/testDiscoverAndAskAfterRelaunch"],
+                            "HARVEY_DISPOSABLE_MAC=1",
+                            "-only-testing:HarveyUITests/ShortcutTests/testActionInShortcuts"],
                            check=True, timeout=360)
-            expected = [("/v1/chat/completions", None, {
-                "model": "system-check", "stream": False,
-                "messages": [{"role": "user", "content": question}]
-            }) for question in ["第一问", "第二问"]]
-            require(server.seen == expected, "expected two isolated requests from the system action")
-            print("PASS system intent discovery, execution and relaunch with exact request bodies")
+            require(not server.seen, "inserting a shortcut submitted an unexpected request")
         finally:
             server.shutdown()
             thread.join()

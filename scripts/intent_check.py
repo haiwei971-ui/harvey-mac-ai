@@ -4,6 +4,7 @@ import os
 import subprocess
 import threading
 import time
+from pathlib import Path
 from http.server import ThreadingHTTPServer
 
 from smoke import APP, ANSWER, PROMPT, Stub, require
@@ -37,6 +38,19 @@ class IntentStub(Stub):
             self.server.finish.wait(32)
         else:
             super().do_POST()
+
+
+def cancel_pending_request(server):
+    probe = Path(os.environ["RUNNER_TEMP"]) / "harvey-cancel-check"
+    with subprocess.Popen([probe], stdin=subprocess.PIPE) as process:
+        try:
+            require(server.stalled.wait(8), "request did not reach fixture before cancellation")
+            process.communicate(input=bytes([1]), timeout=5)
+            require(process.returncode == 0, "pending request did not cancel cleanly")
+        finally:
+            if process.poll() is None:
+                process.kill()
+    server.stalled.clear()
 
 
 def exercise():
@@ -79,6 +93,7 @@ def exercise():
             require(len(server.seen) == 4, "unexpected retry or redirect")
             print("PASS direct App Intent, fresh processes, pinned LM Studio fixture, one turn, no key")
             server.stall = True
+            cancel_pending_request(server)
             start = time.monotonic()
             expect_error(invoke_action(), "timed out")
             elapsed = time.monotonic() - start

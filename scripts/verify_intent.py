@@ -1,6 +1,7 @@
 """Check the packaged product. A successful Swift compile alone is insufficient."""
 from pathlib import Path
-import plistlib
+import json
+import subprocess
 import sys
 
 contents = Path(sys.argv[1]) / "Contents"
@@ -12,4 +13,10 @@ for locale in ("en", "zh-Hans"):
     for name in ("Localizable.strings", "AppShortcuts.strings"):
         if not (folder / name).is_file():
             raise RuntimeError(f"Missing {locale} {name}")
+    table = json.loads(subprocess.check_output(["plutil", "-convert", "json", "-o", "-",
+                                                str(folder / "Localizable.strings")]))
+    for key, translation in [("Ask Local Model", "询问本机模型"), ("Question", "问题"),
+                             ("What would you like to ask?", "你想问什么？")]:
+        if table.get(key) != (key if locale == "en" else translation):
+            raise RuntimeError(f"Incorrect localization for {locale} {key}")
 print("PASS compiled AskLocalModelIntent metadata and both localization bundles")

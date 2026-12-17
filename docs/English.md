@@ -6,7 +6,7 @@ Ask a model from the macOS menu bar. Pick Ollama or LM Studio on your Mac, or en
 
 ## Build from source
 
-Use macOS 13 or later and a Swift 5.9 or newer toolchain.
+The app targets macOS 13 and later. Build on a Mac with full Xcode 16 or later selected. The Xcode build packages the App Intents metadata and localizations.
 
 ```bash
 git clone https://github.com/haiwei971-ui/harvey-mac-ai.git
@@ -20,13 +20,17 @@ Open the speech bubble in your menu bar. Start a local model server and enter it
 
 ## Set up a voice shortcut
 
-Move the built app to `~/Applications`. Create a shortcut named “Ask my model”. Add **Ask for Input** with the Text type, **Run Shell Script** with input passed to stdin, then **Show Result** or **Speak Text**. Use this script with your model ID. For LM Studio, replace `ollama` with `lm-studio`.
+1. Move the app to Applications, open it, select a local model, and choose **Check Mac**. Click **Set for Siri**. The Siri row shows the saved destination. Changing the menu model or selecting Remote leaves it unchanged. **Unlink** clears it.
+2. In Shortcuts, search for **Ask Local Model** under Harvey Mac AI. Enter a question, add **Show Result**, then run the shortcut.
+3. Try “Ask Harvey Mac AI” with Siri. To use your own phrase, name the shortcut “Ask my model”. Place **Ask for Input** first, feed its text into **Question**, then use **Show Result** or **Speak Text** on the answer.
+
+The action uses a 20-second network timeout. Warm up the model first if needed. The following commands read a single question from stdin. The first calls the same intent handler directly, bypassing system discovery. The second keeps the previous explicit model selection. Use `lm-studio` for LM Studio.
 
 ```bash
-"$HOME/Applications/Harvey Mac AI.app/Contents/MacOS/HarveyMacAI" --ask ollama 'YOUR_MODEL_ID'
+app="/Applications/Harvey Mac AI.app/Contents/MacOS/HarveyMacAI"
+printf '%s' 'What is a unit test?' | "$app" --shortcut
+printf '%s' 'What is a unit test?' | "$app" --ask ollama 'YOUR_MODEL_ID'
 ```
-
-Keep the question on standard input. Never insert spoken text into the shell command. Test the shortcut manually, then ask Siri to run it by name. The CLI accepts only the two loopback destinations and does not use the menu's remote credentials.
 
 ## What the preview covers
 

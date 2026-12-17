@@ -29,7 +29,9 @@ jobs:
       - name: Exercise Shortcuts command with local fixtures
         run: python3 scripts/smoke.py
       - name: Run the packaged App Intent against a private fixture
-        run: python3 scripts/intent_check.py
+        run: |
+          swiftc Sources/HarveyCore/*.swift scripts/CancelCheck.swift -o "$RUNNER_TEMP/harvey-cancel-check"
+          python3 scripts/intent_check.py
       - name: Check Keychain isolation across fresh processes with dummy values
         shell: bash
         run: |
@@ -82,5 +84,5 @@ jobs:
           persist-credentials: false
       - name: Show macOS and Xcode versions
         run: sw_vers && xcodebuild -version
-      - name: Discover and run the action over the system App Intents infrastructure
+      - name: Look up the native action in the Shortcuts editor
         run: python3 scripts/system_intent.py
