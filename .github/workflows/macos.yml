@@ -34,7 +34,7 @@ jobs:
         run: |
           set -euo pipefail
           cd dist
-          lipo -verify_arch arm64 "Harvey Mac AI.app/Contents/MacOS/HarveyMacAI"
+          lipo "Harvey Mac AI.app/Contents/MacOS/HarveyMacAI" -verify_arch arm64
           ditto -c -k --keepParent "Harvey Mac AI.app" HarveyMacAI-arm64.zip
           shasum -a 256 HarveyMacAI-arm64.zip | tee SHA256SUMS
           shasum -a 256 -c SHA256SUMS
