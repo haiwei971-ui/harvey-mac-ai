@@ -1,0 +1,66 @@
+import AppKit
+import XCTest
+
+// Compiled only for the disposable desktop fixture. Only synthetic files
+// directly beneath our own random temporary directory are used as drag targets.
+final class DragTests: XCTestCase {
+    @MainActor func testDragAfterClose() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        let window = app.windows.firstMatch
+        XCTAssertTrue(window.waitForExistence(timeout: 12))
+        let before = window.frame
+        let title = window.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: before.width * 0.65, dy: 15))
+        title.click(forDuration: 0.4, thenDragTo: title.withOffset(CGVector(dx: 60, dy: 10)))
+        XCTAssertGreaterThan(abs(window.frame.minX - before.minX), 15)
+        print("PASS dragged the main window")
+        app.typeKey("w", modifierFlags: .command)
+        XCTAssertTrue(window.waitForNonExistence(timeout: 6))
+
+        let fm = FileManager.default
+        let id = "HarveyDrag-" + UUID().uuidString.prefix(8)
+        let folder = fm.temporaryDirectory.appendingPathComponent(id)
+        let target = folder.appendingPathComponent("DropHere")
+        try fm.createDirectory(at: target, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: folder) }
+        for label in ["AfterClose", "AfterQuit"] {
+            try Data(label.utf8).write(to: folder.appendingPathComponent(label + ".txt"))
+        }
+        let finder = XCUIApplication(bundleIdentifier: "com.apple.finder")
+        XCTAssertTrue(NSWorkspace.shared.open(folder))
+        let files = finder.windows[id].firstMatch
+        XCTAssertTrue(files.waitForExistence(timeout: 12))
+        finder.typeKey("2", modifierFlags: .command)
+        func row(_ name: String) -> XCUIElement {
+            files.descendants(matching: .staticText).matching(NSPredicate(
+                format: "value BEGINSWITH %@ OR label BEGINSWITH %@", name, name)).firstMatch
+        }
+        for name in ["AfterClose", "AfterQuit"] {
+            if name == "AfterQuit" {
+                app.terminate()
+                XCTAssertTrue(app.wait(for: .notRunning, timeout: 6))
+                finder.activate()
+            }
+            let source = row(name)
+            let dest = row("DropHere")
+            guard source.waitForExistence(timeout: 7), dest.waitForExistence(timeout: 7) else {
+                print(files.debugDescription.prefix(5000))
+                XCTFail("Finder did not expose both fixture rows")
+                return
+            }
+            let start = source.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
+            let end = dest.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
+            start.click(forDuration: 0.5, thenDragTo: end)
+            let moved = target.appendingPathComponent(name + ".txt")
+            let deadline = Date().addingTimeInterval(6)
+            while !fm.fileExists(atPath: moved.path) && Date() < deadline {
+                RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+            }
+            XCTAssertFalse(fm.fileExists(atPath: folder.appendingPathComponent(name + ".txt").path))
+            XCTAssertEqual(try Data(contentsOf: moved), Data(name.utf8))
+            print("PASS Finder moved a temporary file \(name)")
+        }
+    }
+}
