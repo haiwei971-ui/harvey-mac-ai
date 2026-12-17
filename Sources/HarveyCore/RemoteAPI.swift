@@ -86,14 +86,17 @@ public struct APIShortcut: Sendable {
         return String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
     }
 
+    /// Preferences carry the label only. The nonce stays in a separate Keychain item.
+    public var label: String { model.base.absoluteString + "\n" + model.name }
+
     var fingerprint: String {
         let data = Data([nonce.uuidString, model.base.absoluteString, model.name].joined(separator: "\n").utf8)
         return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
-    public static func resolve(saved: String, fingerprint: String) throws -> Model {
+    public static func resolve(saved: String, label: String, fingerprint: String) throws -> Model {
         let target = try APIShortcut(saved: saved)
-        guard target.fingerprint == fingerprint else { throw Failure.inactive }
+        guard target.label == label, target.fingerprint == fingerprint else { throw Failure.inactive }
         return target.model
     }
 

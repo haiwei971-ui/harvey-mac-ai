@@ -58,7 +58,7 @@ jobs:
         run: |
           set -euo pipefail
           probe="$RUNNER_TEMP/harvey-keychain-check"
-          swiftc Sources/HarveyMacAI/Keychain.swift scripts/KeychainCheck.swift -o "$probe"
+          swiftc Sources/HarveyCore/*.swift Sources/HarveyMacAI/Keychain.swift scripts/KeychainCheck.swift -o "$probe"
           id="$(uuidgen)"
           trap '"$probe" "$id" cleanup' EXIT
           for phase in write replace delete confirm; do

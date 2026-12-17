@@ -228,22 +228,28 @@ struct Panel: View {
     private func changeKey(remove: Bool) {
         do {
             let base = try Model.remoteURL(activeAddress)
+            if !remove {
+                // Check the credential before invalidating an existing command.
+                let check = try Model(backend: .remote, name: "validation", remoteBase: activeAddress)
+                _ = try check.request(prompt: "validation", key: secret)
+            }
+            let revoke = apiShortcut.hasPrefix(base.absoluteString + "\n")
+            if revoke {
+                try Keychain.remove(for: Keychain.apiBinding)
+                apiShortcut = ""
+            }
             if remove {
                 try Keychain.remove(for: base)
                 clear()
                 if savedBase == base.absoluteString { savedBase = "" }
                 status = ui("Key removed.", "密钥已移除。")
             } else {
-                // Reuse the transport's validation before persisting the secret.
-                let check = try Model(backend: .remote, name: "validation", remoteBase: activeAddress)
-                _ = try check.request(prompt: "validation", key: secret)
                 try Keychain.save(secret, for: base)
                 clear()
                 if provider == .custom { savedBase = base.absoluteString }
                 status = ui("Saved to Keychain.", "已保存到钥匙串。")
             }
-            if let pinned = try? APIShortcut(saved: apiShortcut), pinned.model.base == base {
-                apiShortcut = ""
+            if revoke {
                 status += ui(" Rebind your API command.", " 原 API 命令已停用。")
             }
             secret = ""

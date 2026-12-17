@@ -62,11 +62,11 @@ public enum Chat {
         return try await load(URLRequest(url: url), local: true, timeout: 5)
     }
 
-    private static func load(_ payload: URLRequest, local: Bool, timeout: TimeInterval) async throws -> Data {
+    static func load(_ payload: URLRequest, local: Bool, timeout: TimeInterval,
+                     config: URLSessionConfiguration = .ephemeral) async throws -> Data {
         try Task.checkCancellation()
         var request = payload
         request.timeoutInterval = min(request.timeoutInterval, timeout)
-        let config = URLSessionConfiguration.ephemeral
         config.httpCookieStorage = nil
         config.httpShouldSetCookies = false
         config.urlCache = nil

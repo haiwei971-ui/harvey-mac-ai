@@ -16,8 +16,11 @@ struct APICommandRow: View {
                 Spacer()
                 if !saved.isEmpty {
                     Button(ui("Unlink API", "解除 API 绑定")) {
-                        saved = ""
-                        status = ui("API command disabled.", "API 命令已停用。")
+                        do {
+                            try Keychain.remove(for: Keychain.apiBinding)
+                            saved = ""
+                            status = ui("API command disabled.", "API 命令已停用。")
+                        } catch { status = explain(error) }
                     }
                 }
                 Button(ui("Bind & copy", "绑定并复制 API 命令")) {
@@ -25,8 +28,8 @@ struct APICommandRow: View {
                     confirming = candidate != nil
                 }.disabled(selected == nil)
             }
-            if let target = try? APIShortcut(saved: saved) {
-                Text(verbatim: "\(target.model.base.absoluteString) · \(target.model.name)")
+            if !saved.isEmpty {
+                Text(verbatim: saved.replacingOccurrences(of: "\n", with: " · "))
                     .foregroundStyle(.secondary).textSelection(.enabled)
             }
         }
@@ -54,7 +57,8 @@ struct APICommandRow: View {
                 status = ui("Copy failed.", "复制失败。")
                 return
             }
-            saved = value
+            try Keychain.save(value, for: Keychain.apiBinding)
+            saved = target.label
             status = ui("API command copied. Pass input to stdin.", "已复制 API 命令。请将输入传递至标准输入。")
         } catch { status = explain(error) }
     }

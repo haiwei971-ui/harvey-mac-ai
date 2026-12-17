@@ -96,13 +96,15 @@ final class RemoteAPITests: XCTestCase {
         let target = try APIShortcut(model: model)
         let saved = try target.encode()
         let id = target.fingerprint
-        XCTAssertEqual(try APIShortcut.resolve(saved: saved, fingerprint: id), model)
-        XCTAssertThrowsError(try APIShortcut.resolve(saved: "", fingerprint: id))
-        XCTAssertThrowsError(try APIShortcut.resolve(saved: APIShortcut(model: model).encode(), fingerprint: id))
+        XCTAssertEqual(try APIShortcut.resolve(saved: saved, label: target.label, fingerprint: id), model)
+        XCTAssertThrowsError(try APIShortcut.resolve(saved: saved, label: "different", fingerprint: id))
+        XCTAssertEqual(target.label, DeepSeek.base + "\n" + DeepSeek.flash.rawValue)
+        XCTAssertThrowsError(try APIShortcut.resolve(saved: "", label: target.label, fingerprint: id))
+        XCTAssertThrowsError(try APIShortcut.resolve(saved: APIShortcut(model: model).encode(), label: target.label, fingerprint: id))
         for value in [saved.replacingOccurrences(of: model.name, with: "new-model"),
                       saved.replacingOccurrences(of: "api.deepseek.com", with: "other.invalid"),
                       saved.replacingOccurrences(of: "https", with: "http")] {
-            XCTAssertThrowsError(try APIShortcut.resolve(saved: value, fingerprint: id))
+            XCTAssertThrowsError(try APIShortcut.resolve(saved: value, label: target.label, fingerprint: id))
         }
         XCTAssertThrowsError(try APIShortcut(model: Model(backend: .ollama, name: "local")))
         XCTAssertThrowsError(try ShortcutTarget(saved: saved))

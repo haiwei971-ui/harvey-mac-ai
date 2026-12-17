@@ -37,8 +37,12 @@ enum Launcher {
                 }
                 let answer: String
                 if args[0] == "--ask-api" {
-                    let saved = UserDefaults.standard.string(forKey: APIShortcut.key) ?? ""
-                    let model = try APIShortcut.resolve(saved: saved, fingerprint: args[1])
+                    let label = UserDefaults.standard.string(forKey: APIShortcut.key) ?? ""
+                    guard !label.isEmpty else { throw APIShortcut.Failure.inactive }
+                    let saved: String
+                    do { saved = try Keychain.read(for: Keychain.apiBinding) }
+                    catch Keychain.Problem.missing { throw APIShortcut.Failure.inactive }
+                    let model = try APIShortcut.resolve(saved: saved, label: label, fingerprint: args[1])
                     let key = try Keychain.read(for: model.base)
                     answer = try await Chat.ask(model, prompt: prompt, key: key)
                 } else if args == ["--shortcut"] {

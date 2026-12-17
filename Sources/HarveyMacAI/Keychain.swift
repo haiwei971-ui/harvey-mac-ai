@@ -4,6 +4,9 @@ import Security
 enum Keychain {
     enum Problem: Error { case access, missing }
 
+    // Disjoint from every user-supplied HTTPS credential account.
+    static let apiBinding = URL(string: "harvey-internal:api-command-v1")!
+
     private static func query(_ base: URL) -> [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
