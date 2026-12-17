@@ -32,10 +32,14 @@ final class DragTests: XCTestCase {
         XCTAssertTrue(NSWorkspace.shared.open(folder))
         let files = finder.windows[id].firstMatch
         XCTAssertTrue(files.waitForExistence(timeout: 12))
+        finder.activate()
         finder.typeKey("2", modifierFlags: .command)
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
         func row(_ name: String) -> XCUIElement {
-            files.descendants(matching: .staticText).matching(NSPredicate(
-                format: "value BEGINSWITH %@ OR label BEGINSWITH %@", name, name)).firstMatch
+            let names = [name, name + ".txt"]
+            let match = NSPredicate(format: "value IN %@ OR label IN %@ OR title IN %@ OR identifier IN %@",
+                                    names, names, names, names)
+            return files.descendants(matching: .any).matching(match).firstMatch
         }
         for name in ["AfterClose", "AfterQuit"] {
             if name == "AfterQuit" {
@@ -46,10 +50,14 @@ final class DragTests: XCTestCase {
             let source = row(name)
             let dest = row("DropHere")
             guard source.waitForExistence(timeout: 7), dest.waitForExistence(timeout: 7) else {
-                print(files.debugDescription.prefix(5000))
+                print(files.debugDescription.split(separator: "\n").filter {
+                    $0.contains("After") || $0.contains("DropHere") || $0.contains("Outline,") ||
+                    $0.contains("Alert,") || $0.contains("Sheet,") || $0.contains("Dialog,")
+                }.joined(separator: "\n").prefix(2400))
                 XCTFail("Finder did not expose both fixture rows")
                 return
             }
+            print("Finder fixture from \(source.frame) to \(dest.frame)")
             let start = source.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
             let end = dest.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
             start.click(forDuration: 0.5, thenDragTo: end)

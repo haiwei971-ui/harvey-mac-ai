@@ -14,9 +14,9 @@ For an optional local comparison, run `ollama pull gemma3:1b` with Ollama runnin
 
 ## Set up a custom API
 
-Click the menu bar bubble to open the settings and chat window. Under **Custom API**, **Use OpenAI** fills in `https://api.openai.com/v1` and `gpt-5.4-mini` without sending a request. You can edit both fields. Paste your API key in **New API key**, then choose **Save key**.
+The settings and chat window opens at launch. Under **Custom API**, **Use OpenAI** fills in `https://api.openai.com/v1` and `gpt-5.4-mini` without sending a request. You can edit both fields. Paste your API key in **New API key**, then choose **Save key**.
 
-Switch to another app to copy a value and return via the bubble. The same window retains your entries. Closing it discards the unsaved key. The draft URL and model stay available until you quit.
+Switch to another app to copy a value. The same window retains your entries. Close it with the red button or ⌘W to clear the unsaved key and conversation. Reopen from the Dock, the menu bar bubble or Applications. With Harvey active, ⌘1 also shows the main window. The draft URL and model stay available until you quit. Use ⌘Q or Quit in the Dock menu to exit, even when no windows are visible.
 
 ## Build from source
 

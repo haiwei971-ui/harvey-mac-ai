@@ -52,7 +52,7 @@ args = ["xcodebuild", "-project", str(project), "-scheme", "HarveyMenu", "-confi
         "-parallel-testing-enabled", "NO", "-only-testing:HarveyUITests/DragTests/testDragAfterClose", "test"]
 test = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=300)
 for line in test.stdout.splitlines():
-    if "error:" in line or "PASS " in line:
+    if any(x in line for x in ("error:", "PASS ", "Finder fixture", "DropHere", "AfterClose.txt", "AfterQuit.txt")):
         print(line[:500])
 if test.returncode:
     print(test.stdout[-6800:])
