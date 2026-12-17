@@ -1,5 +1,5 @@
 """Ask through Apple's out-of-process App Intents testing framework on a disposable Mac."""
-import subprocess
+import subprocess\nfrom pathlib import Path
 import threading
 from http.server import ThreadingHTTPServer
 
@@ -17,6 +17,8 @@ def test():
         thread.start()
         try:
             result = subprocess.run(["xcodebuild", "test", "-project", "Mac/HarveyMacAI.xcodeproj",
+                            "-configuration", "Release",
+                            "CONFIGURATION_BUILD_DIR=" + str(Path.home() / "Applications" / "HarveyPreview"),
                             "-scheme", "HarveyMenu", "-destination", "platform=macOS,arch=arm64",
                             "-derivedDataPath", ".build/system", "-parallel-testing-enabled", "NO",
                             "SWIFT_ACTIVE_COMPILATION_CONDITIONS=HARVEY_DISPOSABLE_MAC",
