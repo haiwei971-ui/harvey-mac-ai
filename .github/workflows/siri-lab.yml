@@ -5,6 +5,23 @@ on:
 permissions:
   contents: read
 jobs:
+  desktop:
+    runs-on: xcode-27
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: bash scripts/platform.sh
+      - name: Test the Lab window, consent sheet, Finder and quit on a disposable Mac
+        run: python3 scripts/check-drag.py --lab
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: Lab-desktop-fixtures
+          path: dist/screens/*.png
+          if-no-files-found: warn
+          retention-days: 7
   lab:
     runs-on: xcode-27
     timeout-minutes: 10
@@ -19,6 +36,7 @@ jobs:
           path: .lab-vendor
           persist-credentials: false
       - run: bash scripts/platform.sh
+      - run: python3 Lab/preflight.py .lab-vendor
       - name: Compile for 27.3 and test a read-only host fixture
         run: bash Lab/build.sh .lab-vendor
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f

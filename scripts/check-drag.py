@@ -4,10 +4,12 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import sys
 
 if os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted" or os.environ.get("GITHUB_ACTIONS") != "true":
     raise SystemExit("Only run on a disposable GitHub desktop")
 
+lab = sys.argv[1:] == ["--lab"]
 work = Path(tempfile.mkdtemp(prefix="drag-", dir=os.environ["RUNNER_TEMP"]))
 mac = work / "Mac"
 project = mac / "HarveyMacAI.xcodeproj"
@@ -38,19 +40,32 @@ let package = Package(name: "DragProbe", platforms: [.macOS("{host}")],
 """)
 shutil.copytree("Sources/HarveyCore", work / "Sources/HarveyCore")
 ui = work / "Sources/HarveyMacAI"
-shutil.copytree("Sources/HarveyMacAI", ui, ignore=shutil.ignore_patterns("Launcher.swift"))
-(ui / "Fixture.swift").write_text("""import AppKit
-@main enum Fixture {
-    @MainActor static func main() {
-        guard Bundle.main.bundleIdentifier == "org.example.dragfixture" else { exit(64) }
-        DesktopApplication.run()
+if lab:
+    ui.mkdir()
+    for name in ["HarveyLab", "Plan", "LabView", "DesktopFixture"]:
+        shutil.copyfile(f"Lab/{name}.swift", ui / f"{name}.swift")
+    screenshots = work / "screenshots"
+    screenshots.mkdir()
+    test_source = Path("Lab/DesktopTests.swift").read_text().replace("LAB_SCREENSHOT_DIRECTORY", str(screenshots))
+    (mac / "UITests/LabUITests.swift").write_text(test_source)
+else:
+    shutil.copytree("Sources/HarveyMacAI", ui, ignore=shutil.ignore_patterns("Launcher.swift"))
+    (ui / "Fixture.swift").write_text("""import AppKit
+    @main enum Fixture {
+        @MainActor static func main() {
+            guard Bundle.main.bundleIdentifier == "org.example.dragfixture" else { exit(64) }
+            DesktopApplication.run()
+        }
     }
-}
-""")
+    """)
 args = ["xcodebuild", "-project", str(project), "-scheme", "HarveyMenu", "-configuration", "Debug",
         "-destination", "platform=macOS,arch=arm64", "-derivedDataPath", str(work / "build"),
         "-parallel-testing-enabled", "NO", "-only-testing:HarveyUITests/DragTests/testDragAfterClose", "test"]
+if lab:
+    args.insert(-1, "-only-testing:HarveyUITests/LabUITests/testConsentAndWindow")
 test = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=300)
+if lab:
+    shutil.copytree(screenshots, "dist/screens", dirs_exist_ok=True)
 for line in test.stdout.splitlines():
     if any(x in line for x in ("error:", "PASS ", "Finder fixture", "DropHere", "AfterClose.txt", "AfterQuit.txt")):
         print(line[:500])
@@ -61,3 +76,9 @@ for marker in ("PASS dragged the main window", "PASS Finder moved a temporary fi
                "PASS Finder moved a temporary file AfterQuit"):
     if marker not in test.stdout:
         raise SystemExit("Missing " + marker)
+if lab:
+    for marker in ("PASS cancel did not carry consent", "PASS busy close keeps progress visible",
+                   "PASS actual close and Command-1 reopen", "Executed 2 tests, with 0 failures"):
+        if marker not in test.stdout:
+            print(test.stdout[-2200:])
+            raise SystemExit("Missing " + marker)
