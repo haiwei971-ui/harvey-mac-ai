@@ -1,0 +1,19 @@
+{
+  "repository": "yushu-ing/MacOverseas",
+  "commit": "d974b6f1a4601fafa8be11a945a70cf7a9072f7d",
+  "files": {
+    "Helper/LocationCore.swift": "2000e9a12a98ede47e4b9a0814d6a36886bc5d5f7eb74fb7e3b0d01a442631a4",
+    "Helper/main.swift": "dcd34559ea39eb39c0809e472fbaf58bf6eff93df39e1788f009a21c42aefe09",
+    "LICENSE": "4ebf6ebb0a0c314527b100892992832c99a438d7630038ff479c6195769ac804",
+    "Sources/BuiltInEngines.swift": "0c3494f8ea063e9de56e59d2a51998e575bba9f203c75ce1afa72c443b00ccea",
+    "Vendor/enableMacosAI/LICENSE": "c95bae1d1ce0235ecccd3560b772ec1efb97f348a79f0fbe0a634f0c2ccefe2c",
+    "Vendor/enableMacosAI/NOTICE.txt": "dffd07a91847c39d0b6008dc8380caea1a7deb5b2f8f4bd0814676929bd36843",
+    "Vendor/enableMacosAI/RegionSpoof.kext/Contents/Info.plist": "64eeca283cea53c4ce7a3d3dbfc15a510a68f5231e1f90a20a5de0c570793b21",
+    "Vendor/enableMacosAI/RegionSpoof.kext/Contents/MacOS/RegionSpoof": "4c8077e14d93d647d667ceff8531f1e264adb4244a4f77bf27d9af48edd6d5a4",
+    "Vendor/enableMacosAI/RegionSpoof.kext/Contents/_CodeSignature/CodeResources": "6686de10a28a2fe11b36cbb86dcbacc827cfc4ea116b4dabf1845e5aee629e9b",
+    "Vendor/enableMacosAI/com.local.regionkext.plist": "202d15044139ae06012c21c8c2a056e151201daad37d5451a3eb71414b980dfe",
+    "Vendor/enableMacosAI/install.sh": "e3a2e4f0bffa4f7e7893fde439ddc1830907ded2b75879f7ffed284b36d4598f",
+    "Vendor/enableMacosAI/pcc-diagnose.sh": "6892cdde5c6a082fd7a3a83cd515e1419de4c1c68899eb62465a5cd9beeeca5a",
+    "Vendor/enableMacosAI/region-kext-load.sh": "f112b02c823ee64ce6b33051f6ec80218641aeacc93030c6b36d5c747be9cede"
+  }
+}

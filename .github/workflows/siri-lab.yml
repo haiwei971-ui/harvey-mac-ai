@@ -1,0 +1,31 @@
+name: Harvey Siri Lab
+on:
+  push:
+    branches: [experimental/siri-lab]
+permissions:
+  contents: read
+jobs:
+  lab:
+    runs-on: xcode-27
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: yushu-ing/MacOverseas
+          ref: d974b6f1a4601fafa8be11a945a70cf7a9072f7d
+          path: .lab-vendor
+          persist-credentials: false
+      - run: bash scripts/platform.sh
+      - name: Compile for 27.3 and test a read-only host fixture
+        run: bash Lab/build.sh .lab-vendor
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: HarveySiriLab-arm64-experimental
+          path: |
+            dist/HarveySiriLab-arm64.zip
+            dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
