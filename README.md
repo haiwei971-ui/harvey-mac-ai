@@ -1,3 +1,11 @@
+# Harvey Siri Lab · 独立实验分支
+
+本分支的目标是在国行 Mac 的系统 Siri 中启用 ChatGPT。开发预览仅面向 Apple 芯片和 macOS 27.3+，**尚未完成国行真机验收**。涉及第三方内核扩展和启动安全性，请先看 [风险、使用和还原说明](Lab/README.md)。[独立构建记录](https://github.com/haiwei971-ui/harvey-mac-ai/actions/workflows/siri-lab.yml?query=branch%3Aexperimental%2Fsiri-lab)
+
+---
+
+下方是 [主分支](https://github.com/haiwei971-ui/harvey-mac-ai/tree/main) 的独立 API 工具说明。两个应用的安装包和设置分开管理。
+
 # Harvey Mac AI
 
 [![macOS build and tests](https://github.com/haiwei971-ui/harvey-mac-ai/actions/workflows/macos.yml/badge.svg?branch=main)](https://github.com/haiwei971-ui/harvey-mac-ai/actions/workflows/macos.yml)

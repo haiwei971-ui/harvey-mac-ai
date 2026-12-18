@@ -33,6 +33,8 @@ done
 if [[ "${GITHUB_ACTIONS:-}" = true && "${RUNNER_ENVIRONMENT:-}" = github-hosted ]]; then
   # Never call the real mutation adapter on CI. Probe a disposable copy.
   xcrun swiftc -D LAB_TEST -swift-version 5 -parse-as-library "${files[@]}" Lab/Check.swift -o "$work/check"
+  xcrun swiftc -swift-version 5 -parse-as-library "$prepared/LocationCore.swift" Lab/RecoveryCheck.swift -o "$work/recovery"
+  "$work/recovery"
   ditto "$app" "$work/fixture.app"
   "$work/check" "$work/fixture.app" --window | tee "$work/check.log"
   grep -q '^PASS read-only host window' "$work/check.log"

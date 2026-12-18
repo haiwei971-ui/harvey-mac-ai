@@ -97,7 +97,16 @@ enum Change: String, Identifiable, CaseIterable {
 }
 
 struct Snapshot: Equatable {
-    var version = ProcessInfo.processInfo.operatingSystemVersion
+    struct Version: Equatable {
+        let majorVersion: Int
+        let minorVersion: Int
+        let patchVersion: Int
+        static var running: Self {
+            let os = ProcessInfo.processInfo.operatingSystemVersion
+            return Self(majorVersion: os.majorVersion, minorVersion: os.minorVersion, patchVersion: os.patchVersion)
+        }
+    }
+    var version = Version.running
     var region = Region.unknown
     var protection = Protection.unknown
     var readiness = Readiness.unknown

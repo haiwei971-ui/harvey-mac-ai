@@ -5,7 +5,7 @@ enum Components {
     static func verify(_ root: URL) throws {
         let directory = root.appendingPathComponent(BuiltInRegionSpoofRunner.bundledRelativeDir)
         try BuiltInRegionSpoofRunner.verifyBundledFiles(in: directory)
-        let helper = root.appendingPathComponent("Contents/Helpers/MacLocationHelper")
+        let helper = root.resolvingSymlinksInPath().appendingPathComponent("Contents/Helpers/MacLocationHelper")
         guard try helper.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]).isRegularFile == true,
               helper.resolvingSymlinksInPath().path == helper.standardizedFileURL.path,
               let file = FileHandle(forReadingAtPath: helper.path) else { throw BuiltInError("定位组件异常") }
