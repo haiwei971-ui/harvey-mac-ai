@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import tempfile
 import sys
+import json
 
 if os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted" or os.environ.get("GITHUB_ACTIONS") != "true":
     raise SystemExit("Only run on a disposable GitHub desktop")
@@ -44,10 +45,7 @@ if lab:
     ui.mkdir()
     for name in ["HarveyLab", "Plan", "LabView", "DesktopFixture"]:
         shutil.copyfile(f"Lab/{name}.swift", ui / f"{name}.swift")
-    screenshots = work / "screenshots"
-    screenshots.mkdir()
-    test_source = Path("Lab/DesktopTests.swift").read_text().replace("LAB_SCREENSHOT_DIRECTORY", str(screenshots))
-    (mac / "UITests/LabUITests.swift").write_text(test_source)
+    shutil.copyfile("Lab/DesktopTests.swift", mac / "UITests/LabUITests.swift")
 else:
     shutil.copytree("Sources/HarveyMacAI", ui, ignore=shutil.ignore_patterns("Launcher.swift"))
     (ui / "Fixture.swift").write_text("""import AppKit
@@ -62,10 +60,24 @@ args = ["xcodebuild", "-project", str(project), "-scheme", "HarveyMenu", "-confi
         "-destination", "platform=macOS,arch=arm64", "-derivedDataPath", str(work / "build"),
         "-parallel-testing-enabled", "NO", "-only-testing:HarveyUITests/DragTests/testDragAfterClose", "test"]
 if lab:
-    args.insert(-1, "-only-testing:HarveyUITests/LabUITests/testConsentAndWindow")
+    result = work / "Lab.xcresult"
+    args[-1:-1] = ["-resultBundlePath", str(result), "-only-testing:HarveyUITests/LabUITests/testConsentAndWindow"]
 test = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=300)
 if lab:
-    shutil.copytree(screenshots, "dist/screens", dirs_exist_ok=True)
+    attachments = work / "attachments"
+    saved = Path("dist/screens")
+    saved.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["xcrun", "xcresulttool", "export", "attachments", "--path", str(result),
+                    "--output-path", str(attachments)], check=False, timeout=45)
+    manifest = attachments / "manifest.json"
+    if manifest.is_file():
+        for suite in json.loads(manifest.read_text()):
+            for entry in suite.get("attachments", []):
+                for name in ("start", "review", "acceptance"):
+                    if entry.get("suggestedHumanReadableName", "").startswith("HarveyLab-" + name):
+                        source = attachments / Path(entry["exportedFileName"]).name
+                        if source.read_bytes().startswith(b"\\x89PNG"):
+                            shutil.copyfile(source, saved / (name + ".png"))
 for line in test.stdout.splitlines():
     if any(x in line for x in ("error:", "PASS ", "Finder fixture", "DropHere", "AfterClose.txt", "AfterQuit.txt")):
         print(line[:500])

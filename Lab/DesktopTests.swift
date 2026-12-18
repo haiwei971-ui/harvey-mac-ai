@@ -10,9 +10,11 @@ final class LabUITests: XCTestCase {
         let picker = app.popUpButtons.firstMatch
         XCTAssertTrue(window.waitForExistence(timeout: 10))
         XCTAssertTrue(picker.waitForExistence(timeout: 10))
-        func picture(_ name: String) throws {
-            let url = URL(fileURLWithPath: "LAB_SCREENSHOT_DIRECTORY").appendingPathComponent(name + ".png")
-            try window.screenshot().pngRepresentation.write(to: url)
+        func picture(_ name: String) {
+            let file = XCTAttachment(data: window.screenshot().pngRepresentation, uniformTypeIdentifier: "public.png")
+            file.name = "HarveyLab-" + name
+            file.lifetime = .keepAlways
+            add(file)
         }
         func select(_ text: String) {
             picker.click()
@@ -20,12 +22,12 @@ final class LabUITests: XCTestCase {
             XCTAssertTrue(item.waitForExistence(timeout: 5), text)
             item.click()
         }
-        try picture("start")
+        picture("start")
         select("只有千问")
         let install = app.buttons["change-安装国行区码组件"].firstMatch
         XCTAssertTrue(install.waitForExistence(timeout: 4))
         XCTAssertTrue(install.isEnabled)
-        try picture("review")
+        picture("review")
         install.click()
         let approve = app.buttons["authorize"].firstMatch
         XCTAssertTrue(approve.waitForExistence(timeout: 5))
@@ -54,7 +56,7 @@ final class LabUITests: XCTestCase {
         XCTAssertEqual(app.checkBoxes.count, 2)
         app.checkBoxes.element(boundBy: 0).click()
         app.checkBoxes.element(boundBy: 1).click()
-        try picture("acceptance")
+        picture("acceptance")
         app.typeKey("w", modifierFlags: .command)
         XCTAssertTrue(window.waitForNonExistence(timeout: 5))
         app.typeKey("1", modifierFlags: .command)

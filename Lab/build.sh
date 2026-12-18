@@ -3,6 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 source_dir="$1"
 work="$(mktemp -d)"
+dist="$PWD/dist"
 trap 'rm -rf "$work"' EXIT
 prepared="$work/input"
 python3 Lab/prepare.py prepare "$source_dir" "$prepared"
@@ -43,14 +44,26 @@ if [[ "${GITHUB_ACTIONS:-}" = true && "${RUNNER_ENVIRONMENT:-}" = github-hosted 
   grep -q '^PASS read-only host window' "$work/check.log"
 fi
 mkdir -p dist
-cd dist
-ditto -c -k --keepParent "$app" HarveySiriLab-arm64.zip
-ditto -x -k HarveySiriLab-arm64.zip "$work/out"
+python3 Lab/verification.py "$app"
+archive="HarveySiriLab-0.2.0-beta.1-arm64.zip"
+ditto -c -k --keepParent "$app" "$work/$archive"
+ditto -x -k "$work/$archive" "$work/out"
 copy="$work/out/Harvey Siri Lab.app"
 codesign --verify --strict "$copy"
 codesign --verify --strict "$copy/Contents/Helpers/MacLocationHelper"
 diff -qr "$app" "$copy"
+python3 Lab/verification.py "$copy"
+if python3 -c 'import platform,sys; sys.exit(tuple(map(int,platform.mac_ver()[0].split(".")[:2])) < (27,3))'; then
+  "$copy/Contents/MacOS/HarveySiriLab" --check > "$work/device-check.txt"
+  grep -Fq '区码 通过 · 定位 通过' "$work/device-check.txt"
+  echo "PASS packaged read-only check on macOS 27.3+"
+else
+  echo "SKIP packaged runtime on older host. No device validation."
+fi
+cp Lab/BetaNotes.txt "$work/BetaNotes.txt"
+cd "$work"
 shasum -a 256 "$bin" "$helper"
-shasum -a 256 HarveySiriLab-arm64.zip | tee SHA256SUMS
+shasum -a 256 "$archive" BetaNotes.txt | tee SHA256SUMS
 shasum -a 256 -c SHA256SUMS
+cp "$archive" BetaNotes.txt SHA256SUMS "$dist/"
 echo "PASS lab signature, arm64, deployment, archive and extracted copy"

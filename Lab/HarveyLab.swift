@@ -160,6 +160,12 @@ final class LabDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 enum HarveyLab {
     static let delegate = LabDelegate()
     static func main() {
+        if Array(CommandLine.arguments.dropFirst()) == ["--check"] {
+            let state = Hardware.read()
+            print(state.report(Acceptance()))
+            print("检查范围 · 只读环境与安装包完整性，未验证 ChatGPT")
+            exit(state.supported && state.locationAssetsOK && state.regionAssetsOK ? 0 : 2)
+        }
         let app = NSApplication.shared
         app.setActivationPolicy(.regular)
         app.delegate = delegate
