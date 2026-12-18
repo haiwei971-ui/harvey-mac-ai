@@ -20,10 +20,12 @@ final class Fixture: Preferences, Backups, RawBackups, CountryCacheStore {
     func loadRaw(_ name: String) throws -> Data? { blobs[name] }
     func saveRaw(_ data: Data, as name: String) throws { blobs[name] = data }
     func removeRaw(_ name: String) throws { blobs.removeValue(forKey: name) }
-    func exists() -> Bool { true }
+    var present = true
+    var ignoreWrite = false
+    func exists() -> Bool { present }
     func isLocked() -> Bool { locked }
     func readBytes() throws -> Data { bytes }
-    func writeBytes(_ data: Data, lock: Bool) throws { bytes = data; locked = lock }
+    func writeBytes(_ data: Data, lock: Bool) throws { if !ignoreWrite { bytes = data; locked = lock } }
 }
 
 @main struct RecoveryCheck {
@@ -42,6 +44,15 @@ final class Fixture: Preferences, Backups, RawBackups, CountryCacheStore {
         precondition(status.contains("country_error:") && f.locked && f.bytes == before && f.blobs.isEmpty)
         let original = Data("original-state".utf8)
         f.blobs[CountryCacheEngine.backupName] = original
+        f.present = false
+        do { _ = try cache.restore(); fatalError("lost backup for missing country file") } catch {}
+        precondition(f.blobs[CountryCacheEngine.backupName] == original)
+        f.present = true
+        f.ignoreWrite = true
+        do { _ = try cache.restore(); fatalError("accepted a silent write failure") } catch {}
+        precondition(f.blobs[CountryCacheEngine.backupName] == original)
+        f.ignoreWrite = false
+        print("PASS preserved backup on missing cache and silent write failure")
         f.failNext = true
         let partial = try HelperCoordinator.runRestore(locationEngine: location, countryEngine: cache)
         precondition(partial.contains("location_error:") && !f.locked && f.bytes == original)

@@ -14,18 +14,46 @@ struct Checks {
         do { try Components.verify(root); fatalError("Modified installer accepted") }
         catch { try original.write(to: modified) }
         try Components.verify(root)
+        let resources = modified.deletingLastPathComponent()
+        let injected = resources.appendingPathComponent("extra.txt")
+        try Data("extra".utf8).write(to: injected)
+        do { try Components.verify(root); fatalError("extra file") } catch {}
+        try Components.verify(root, scope: .location)
+        try FileManager.default.removeItem(at: injected)
+        let relocated = root.appendingPathComponent("fixture-resource")
+        try FileManager.default.moveItem(at: modified, to: relocated)
+        try FileManager.default.createSymbolicLink(at: modified, withDestinationURL: relocated)
+        do { try Components.verify(root); fatalError("link to identical content") } catch {}
+        try FileManager.default.removeItem(at: modified)
+        try FileManager.default.moveItem(at: relocated, to: modified)
         let bad = root.appendingPathComponent("Contents/Helpers/MacLocationHelper")
         try Data("dummy".utf8).write(to: bad)
         do { try Components.verify(root); fatalError("Unexpected helper accepted") } catch {}
-        print("PASS verified pinned components and rejected two tampered copies")
+        try Components.verify(root, scope: .region)
+        print("PASS modified files, extra file, symlink and independent component recovery")
+        var file = stat()
+        file.st_uid = 0
+        file.st_mode = S_IFDIR | 0o755
+        precondition(Hardware.classify(file, expectedMode: 0o755) == .directory)
+        file.st_mode = S_IFDIR | 0o777
+        precondition(Hardware.classify(file) == .invalid)
+        file.st_mode = S_IFLNK | 0o755
+        precondition(Hardware.classify(file) == .invalid)
+        file.st_mode = S_IFDIR | 0o755
+        file.st_uid = 501
+        precondition(Hardware.classify(file) == .invalid)
+        print("PASS rejected untrusted receipts")
 
         let regular = Protection("System Integrity Protection status: enabled.")
         let limited = Protection("System Integrity Protection status: unknown (Custom Configuration).\nApple Internal: disabled\nKext Signing: disabled\nFilesystem Protections: enabled")
         precondition(regular == .standard && limited == .limited)
-        precondition(Protection("Kext Signing: disabled\nFilesystem Protections: disabled") == .unsafe)
+        precondition(Protection("System Integrity Protection status: unknown (Custom Configuration).\nKext Signing: disabled\nFilesystem Protections: disabled") == .unsafe)
         precondition(Protection("System Integrity Protection status: disabled.") == .unsafe)
         precondition(Protection("") == .unknown && Region("ch/a\0junk") == .mainland && Region(nil) == .unknown)
+        precondition(Protection("Kext Signing: disabled") == .unknown)
         var state = Snapshot()
+        state.regionAssetsOK = true
+        state.locationAssetsOK = true
         state.version = .init(majorVersion: 27, minorVersion: 2, patchVersion: 9)
         state.region = .mainland
         state.protection = limited
@@ -40,6 +68,14 @@ struct Checks {
             precondition(!state.allows(.install, observed: .qwen))
         }
         state.protection = limited
+        for readiness in [Readiness.off, .pending] {
+            state.readiness = readiness
+            precondition(!state.allows(.install, observed: .qwen))
+        }
+        state.readiness = .ready
+        state.inventoryUnknown = true
+        precondition(!state.allows(.install, observed: .absent))
+        state.inventoryUnknown = false
         state.conflict = true
         precondition(!state.allows(.install, observed: .qwen) && !state.allows(.remove, observed: .qwen))
         state.conflict = false
@@ -54,10 +90,18 @@ struct Checks {
         state.owned = true
         precondition(!state.allows(.install, observed: .absent) && !state.allows(.locate, observed: .qwen))
         state.region = .us
+        precondition(!state.allows(.locate, observed: .qwen))
+        state.startupFiles = true
         precondition(state.allows(.locate, observed: .qwen) && state.allows(.refresh, observed: .qwen))
         state.locationStore = true
         state.protection = .standard
         precondition(state.allows(.restore, observed: .enabled) && state.allows(.remove, observed: .unchecked))
+        state.regionAssetsOK = false
+        precondition(state.allows(.restore, observed: .qwen) && !state.allows(.remove, observed: .qwen))
+        state.regionAssetsOK = true
+        state.locationAssetsOK = false
+        precondition(!state.allows(.restore, observed: .absent) && state.allows(.remove, observed: .absent))
+        state.locationAssetsOK = true
         state.version = .init(majorVersion: 28, minorVersion: 0, patchVersion: 0)
         precondition(state.supported)
         print("PASS version, SIP, region, foreign installation, startup disk, restore paths")
@@ -73,13 +117,31 @@ struct Checks {
         precondition(!evidence.confirmed && !evidence.siri && !evidence.writing)
         precondition(!state.report(evidence).contains("手动通过"))
         let approval = RegionSpoofParser.classify(command: .install, exitCode: 0, rawOutput: "需要你先手动批准一次")
-        precondition(Components.regionResult(approval, .install).contains("批准"))
+        precondition(Components.regionResult(approval, .install).text.contains("批准"))
         let partial = BuiltInLocationRunner.parseApplyOutput("applied|country_error:mock", preset: .applePark, localeNote: "")
-        precondition(Components.locationResult(partial).contains("部分完成"))
+        precondition(Components.locationResult(partial).text.contains("部分完成"))
         let cancel = RegionSpoofParser.classify(command: .install, exitCode: 1, rawOutput: "User canceled. (-128)")
-        precondition(Components.regionResult(cancel, .install).contains("取消"))
+        precondition(Components.regionResult(cancel, .install).text.contains("取消"))
         print("PASS approval, cancellation, partial rollback and independent manual acceptance")
 
+        for output in ["", "unknown", "applied|country_applied:JP", "applied|country_applied:US|unrelated"] {
+            let apply = BuiltInLocationRunner.parseApplyOutput(output, preset: .applePark, localeNote: "")
+            let restore = BuiltInLocationRunner.parseRestoreOutput(output, localeNote: "")
+            precondition(Components.locationResult(apply).kind == .failure && Components.locationResult(restore).kind == .failure)
+        }
+        let restored = BuiltInLocationRunner.parseRestoreOutput("restored|country_restored", localeNote: "")
+        precondition(Components.locationResult(restored).kind == .info)
+        let clean = BuiltInLocationRunner.parseRestoreOutput("nothing", localeNote: "")
+        precondition(Components.locationResult(clean).text.contains("未找到"))
+        let rejected = RegionSpoofParser.classify(command: .uninstall, exitCode: 1, rawOutput: "已移除 kext")
+        precondition(Components.regionResult(rejected, .remove).kind == .failure)
+        let raw = "/Users/fixture/private/xyz"
+        let failed = Components.regionResult(.failed(message: raw, log: raw), .refresh)
+        precondition(!failed.text.contains(raw))
+        precondition(!Components.locationResult(.failed(raw)).text.contains(raw))
+        precondition(Notice(.info, "").verified(after: .remove, snapshot: state).kind == .failure)
+        precondition(Notice(.info, "").verified(after: .install, snapshot: Snapshot()).kind == .failure)
+        print("PASS unknown results fail closed, conflicting outcomes rejected, logs redacted")
         let model = LabModel()
         model.state = state
         model.propose(.install)
@@ -93,7 +155,15 @@ struct Checks {
         model.confirm(proposal, consented: true)
         precondition(!model.busy)
         model.proposal = nil
-        print("PASS no action on denied, missing or stale consent")
+        model.propose(.restore)
+        model.proposal?.expires = .now.advanced(by: .seconds(-1))
+        model.confirm(model.proposal!, consented: true)
+        precondition(!model.busy && model.proposal == nil)
+        model.propose(.remove)
+        model.state?.installed = false
+        model.confirm(model.proposal!, consented: true)
+        precondition(!model.busy && model.proposal == nil)
+        print("PASS denied, missing, stale, expired and changed consent")
         if CommandLine.arguments.contains("--window") {
             let app = NSApplication.shared
             app.setActivationPolicy(.regular)
@@ -104,7 +174,8 @@ struct Checks {
                     if delegate.model.state != nil, let window = delegate.window, window.isVisible {
                         precondition(!delegate.model.busy && delegate.model.proposal == nil)
                         precondition(delegate.model.evidence == Acceptance() && NSApp.modalWindow == nil)
-                        window.orderOut(nil)
+                        window.performClose(nil)
+                        precondition(!window.isVisible)
                         _ = delegate.applicationShouldHandleReopen(app, hasVisibleWindows: false)
                         precondition(window.isVisible)
                         print("PASS read-only host window opened and reopened without authorization")

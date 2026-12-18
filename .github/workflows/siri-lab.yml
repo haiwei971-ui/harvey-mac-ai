@@ -1,7 +1,7 @@
 name: Harvey Siri Lab
 on:
   push:
-    branches: [experimental/siri-lab]
+    branches: [experimental/siri-lab, beta/siri-lab-0.2]
 permissions:
   contents: read
 jobs:
@@ -23,7 +23,7 @@ jobs:
         run: bash Lab/build.sh .lab-vendor
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: HarveySiriLab-arm64-experimental
+          name: HarveySiriLab-0.2.0-beta.1-arm64
           path: |
             dist/HarveySiriLab-arm64.zip
             dist/SHA256SUMS

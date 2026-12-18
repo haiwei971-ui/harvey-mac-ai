@@ -1,7 +1,6 @@
 """Prepare an isolated, checksum-locked subset. Never run upstream build scripts."""
 import hashlib
 import json
-
 import sys
 from pathlib import Path
 
@@ -119,16 +118,36 @@ def prepare(base, out):
                 "manipulation, old-install cleanup and diagnostic entry points. Kernel binary unchanged.\n")
     (out / "MacOverseas-LICENSE").write_bytes(files["LICENSE"])
     engine = files["Sources/BuiltInEngines.swift"].decode().split("// MARK: - Built-In Legacy")[0]
-    engine = cut(engine, "    static func resetGeoServicesCaches()", "enum BuiltInLocationPreset", "}\n\n")
+    # This product never changes AppleLocale. In particular an unrelated value
+    # in preferences must never become a global write during recovery.
+    engine = cut(engine, "enum BuiltInLocaleHelper", "enum BuiltInLocationPreset")
     engine = engine.replace("            BuiltInLocaleHelper.resetGeoServicesCaches()\n", "")
+    engine = cut(engine, '            var localeNote = ""', "            return parseApplyOutput",
+                 '            let localeNote = ""\n')
+    engine = cut(engine, '            let hasLocationError =', "            return parseRestoreOutput",
+                 '            let localeNote = ""\n')
+    engine = engine.replace("if exitCode == 0 || log.contains", "if exitCode == 0 && log.contains")
+    engine = engine.replace('if log.contains("requires a reboot") || log.contains("请【重启一次】") || log.contains("需要重启后才会加载")',
+                            'if exitCode == 0 && (log.contains("requires a reboot") || log.contains("请【重启一次】") || log.contains("需要重启后才会加载"))')
+    engine = cut(engine, '        if exitCode == 0 {', '        let cleaned = BuiltInLocationRunner.cleanOSAScriptError(log)')
+    engine = engine.replace('if tokens.contains(where: { $0.hasPrefix("country_applied:") }) {',
+                            'if tokens == ["applied", "country_applied:US"] {')
+    engine = cut(engine, '        return .applied(detail: "已定位至\\(preset.displayName)\\(localeNote)。',
+                 "    static func parseRestoreOutput", '        return .failed("未知定位结果")\n    }\n\n')
+    engine = engine.replace('        if locNothing && !ccRestored', '        guard [["restored"], ["restored", "country_restored"], ["nothing"]].contains(tokens) else { return .failed("未知恢复结果") }\n        if locNothing && !ccRestored')
     engine = engine.replace("Mac外区伴侣需要管理员权限", "Harvey Siri Lab 需要管理员权限")
     engine = engine.replace("并清理地图缓存", "")
     engine = "".join(line for line in engine.splitlines(keepends=True) if "/usr/bin/xattr" not in line)
-    if "/etc/hosts" in engine or "killall" in engine or "xattr -d" in engine:
+    if "CFPreferencesSetValue" in engine or "BuiltInLocaleHelper" in engine or "/etc/hosts" in engine or "killall" in engine or "xattr -d" in engine:
         raise ValueError("Unexpected engine capabilities")
     (out / "Engine.swift").write_text(engine)
     helper = files["Helper/LocationCore.swift"].decode()
     helper = helper.replace('"/var/db/mac-location-preferences-probe"', '"/var/db/io.github.haiwei971.harvey-siri-lab.location-v1"')
+    # A missing system cache is not a successful restore. Never discard the only copy.
+    helper = cut(helper, "        // If macOS removed or replaced", "        try backups.removeRaw(Self.backupName)",
+                 '        guard store.exists() else { throw AppError("国家码缓存缺失，已保留备份") }\n'
+                 '        try store.writeBytes(original, lock: false)\n'
+                 '        guard try store.readBytes() == original, !store.isLocked() else { throw AppError("还原未核实，已保留备份") }\n')
     (out / "LocationCore.swift").write_text(helper)
     (out / "main.swift").write_bytes(files["Helper/main.swift"])
     print("PASS pinned MacOverseas sources and vendor assets", MANIFEST["commit"])
@@ -141,6 +160,10 @@ def pin(work, helper):
     for name, rel in PARTS.items():
         sha = digest((work / "enableMacosAI" / rel).read_bytes())
         lines.append(f'let expectedEnableAI{name}SHA256 = "{sha}"')
+    mask = {str(p.relative_to(work / "enableMacosAI")): digest(p.read_bytes())
+            for p in sorted((work / "enableMacosAI").rglob("*")) if p.is_file()}
+    lines.append("let labResourceDigests: [String: String] = [" + ", ".join(
+        f'"{k}": "{v}"' for k, v in mask.items()) + "]")
     (work / "Pins.swift").write_text("\n".join(lines) + "\n")
 
 

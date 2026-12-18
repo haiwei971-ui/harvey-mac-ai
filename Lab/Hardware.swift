@@ -1,6 +1,7 @@
 import Foundation
 import FoundationModels
 import IOKit
+import Darwin
 
 enum Hardware {
     static func read() -> Snapshot {
@@ -19,16 +20,46 @@ enum Hardware {
             if let file = FileHandle(forReadingAtPath: path) {
                 defer { try? file.close() }
                 s.eligibility = Eligibility(try? file.read(upToCount: 2_097_153))
-                break
+                if s.eligibility.readable { break }
             }
         }
-        let exists = FileManager.default.fileExists(atPath:)
-        s.owned = exists("/private/var/db/io.github.haiwei971.harvey-siri-lab.region-v1")
-        s.locationStore = exists("/private/var/db/io.github.haiwei971.harvey-siri-lab.location-v1")
-        s.installed = exists("/Library/Extensions/RegionSpoof.kext")
-        s.conflict = !s.owned && (s.installed || exists("/Library/LaunchDaemons/com.local.regionkext.plist")
-            || exists("/Library/Application Support/MacOverseas") || exists("/usr/local/bin/region-kext-load.sh"))
+        inventory(&s)
+        let bundle = Bundle.main.bundleURL
+        s.regionAssetsOK = (try? Components.verify(bundle, scope: .region)) != nil
+        s.locationAssetsOK = (try? Components.verify(bundle, scope: .location)) != nil
         return s
+    }
+
+    enum Node { case missing, directory, file, invalid }
+
+    static func classify(_ info: stat, expectedMode: mode_t? = nil) -> Node {
+        let mode = info.st_mode
+        guard info.st_uid == 0, mode & 0o022 == 0 else { return .invalid }
+        if let expectedMode, mode & 0o7777 != expectedMode { return .invalid }
+        if mode & S_IFMT == S_IFDIR { return .directory }
+        return mode & S_IFMT == S_IFREG && info.st_nlink == 1 ? .file : .invalid
+    }
+
+    static func inventory(_ state: inout Snapshot) {
+        func node(_ path: String, mode: mode_t? = nil) -> Node {
+            var info = stat()
+            if lstat(path, &info) == 0 { return classify(info, expectedMode: mode) }
+            return errno == ENOENT ? .missing : .invalid
+        }
+        let receipt = node("/private/var/db/io.github.haiwei971.harvey-siri-lab.region-v1", mode: 0o755)
+        let storage = node("/private/var/db/io.github.haiwei971.harvey-siri-lab.location-v1", mode: 0o700)
+        let kext = node("/Library/Extensions/RegionSpoof.kext")
+        let service = node("/Library/LaunchDaemons/com.local.regionkext.plist")
+        let folder = node("/Library/Application Support/MacOverseas")
+        let loader = folder == .directory ? node("/Library/Application Support/MacOverseas/region-kext-load.sh") : .missing
+        let legacy = node("/usr/local/bin/region-kext-load.sh")
+        state.owned = receipt == .directory
+        state.installed = kext == .directory
+        state.locationStore = storage == .directory
+        state.startupFiles = service == .file && loader == .file
+        state.inventoryUnknown = [receipt, storage, kext, folder].contains { $0 == .invalid || $0 == .file }
+            || [loader, service].contains { $0 == .invalid || $0 == .directory }
+        state.conflict = legacy != .missing || (!state.owned && [kext, service, folder].contains { $0 != .missing })
     }
 
     private static func readRegion() -> String? {

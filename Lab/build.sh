@@ -20,7 +20,7 @@ flags=(-swift-version 5 -target "$target" -O -whole-module-optimization)
 xcrun swiftc "${flags[@]}" "$prepared/LocationCore.swift" "$prepared/main.swift" -o "$helper"
 codesign --force --sign - --identifier io.github.haiwei971-ui.harvey-siri-lab.location --options runtime "$helper"
 python3 Lab/prepare.py pin "$prepared" "$helper"
-files=(Lab/{Plan,Hardware,HarveyLab,Operations}.swift "$prepared/Engine.swift" "$prepared/Pins.swift")
+files=(Lab/{Plan,Hardware,HarveyLab,LabView,Operations}.swift "$prepared/Engine.swift" "$prepared/Pins.swift")
 xcrun swiftc "${flags[@]}" -parse-as-library "${files[@]}" -o "$bin"
 codesign --force --sign - --options runtime "$app"
 codesign --verify --strict "$app"
