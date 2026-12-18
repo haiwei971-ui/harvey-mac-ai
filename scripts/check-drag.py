@@ -76,7 +76,7 @@ if lab:
                 for name in ("start", "review", "acceptance"):
                     if entry.get("suggestedHumanReadableName", "").startswith("HarveyLab-" + name):
                         source = attachments / Path(entry["exportedFileName"]).name
-                        if source.read_bytes().startswith(b"\\x89PNG"):
+                        if source.read_bytes().startswith(bytes.fromhex("89504e470d0a1a0a")):
                             shutil.copyfile(source, saved / (name + ".png"))
 for line in test.stdout.splitlines():
     if any(x in line for x in ("error:", "PASS ", "Finder fixture", "DropHere", "AfterClose.txt", "AfterQuit.txt")):

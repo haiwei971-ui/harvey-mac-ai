@@ -1,6 +1,8 @@
-# Harvey Siri Lab
+# Harvey Siri Lab 0.2.0 Beta 1
 
-**独立实验版 · Apple 芯片 · macOS 27.3 或更新系统 · 尚未在国行实机验证。** 此目录只用于实验分支。请先阅读本文再决定是否继续。日常使用的 [Harvey Mac AI](https://github.com/haiwei971-ui/harvey-mac-ai/tree/main) 不含这些系统组件，二者不能相互替换。
+[版本说明与真机验收单](BETA.md) · [随包说明](BetaNotes.txt)
+
+**Build 7 · 独立测试版 · Apple 芯片 · macOS 27.3 或更新系统 · 尚未在国行实机验证。** 此目录只用于实验分支。请先阅读本文再决定是否继续。日常使用的 [Harvey Mac AI](https://github.com/haiwei971-ui/harvey-mac-ai/tree/main) 不含这些系统组件，二者不能相互替换。
 
 目标是使用「系统设置 → Siri → 扩展」里的 ChatGPT，并由系统提供 Siri 问答与写作工具。打开本应用只做本地检测，不会读取 Harvey Mac AI 的密钥。参考 [原文](https://x.com/xiaoyuboi/status/2133488639237869852) 和 [MacOverseas](https://github.com/yushu-ing/MacOverseas/tree/d974b6f1a4601fafa8be11a945a70cf7a9072f7d)。
 
@@ -12,11 +14,11 @@
 
 ## 还原与故障
 
-保留此版本安装包和备份。若定位曾经更改，先点「恢复定位与国家码」，确认没有报告部分失败。再点「卸载区码组件与启动项」，重启后复查区码和组件文件。最后在恢复环境中恢复原有 SIP 与启动安全策略。参见 [Apple 的启动磁盘安全设置](https://support.apple.com/zh-cn/guide/mac-help/mchl768f7291/27/mac/27)。如果卸载或还原失败，保留备份和错误信息，停止继续更改或升级。删除应用不会撤销系统改动。
+保留此版本安装包和备份。若定位曾经更改，先点「恢复定位与国家码」，核对结果。缓存缺失或写回校验失败时，程序会保留备份。请勿手动删除。再点「卸载区码组件与启动项」，重启后复查区码和组件文件。最后在恢复环境中恢复原有 SIP 与启动安全策略。参见 [Apple 的启动磁盘安全设置](https://support.apple.com/zh-cn/guide/mac-help/mchl768f7291/27/mac/27)。如果卸载或还原失败，保留备份和错误信息，停止继续更改或升级。删除应用不会撤销系统改动。
 
 ## 使用流程
 
-1. 在 [独立构建记录](https://github.com/haiwei971-ui/harvey-mac-ai/actions/workflows/siri-lab.yml?query=branch%3Aexperimental%2Fsiri-lab) 选择通过的提交。下载名称含 experimental 的构建产物，先在解压后的目录执行下面的校验命令，看到 OK 才继续。应用只有临时签名，未经 Apple 公证。若 macOS 拒绝运行，请停止并核对来源，勿全局停用安全检查。
+1. 在 [独立构建记录](https://github.com/haiwei971-ui/harvey-mac-ai/actions/workflows/siri-lab.yml?query=branch%3Aexperimental%2Fsiri-lab) 选择通过的提交。下载名为 HarveySiriLab-0.2.0-beta.1-arm64 的构建产物，勿选界面测试截图，先在解压后的目录执行下面的校验命令，看到 OK 才继续。应用只有临时签名，未经 Apple 公证。若 macOS 拒绝运行，请停止并核对来源，勿全局停用安全检查。
 2. 解压内层 ZIP，打开 **Harvey Siri Lab.app**。先点「打开 Siri 设置」，选择系统显示的实际状态。若可设置 ChatGPT，直接按系统提示启用，无需实验组件。灰色时先检查资源下载与屏幕使用时间。
 3. 若只见千问或没有扩展，核对区码与系统提示。仅 CH/A、没有冲突组件且满足保护策略要求的机器可以尝试安装。本应用不进入恢复环境，不自动改变保护策略，不接受完全关闭 SIP。先阅读上方 Apple 文档与参考原文，确认是否愿意承担风险。
 4. 安装、刷新、定位、还原、卸载各自独立。点操作，阅读影响，勾选本次确认，再由 macOS 请求授权。安装包括一个开机加载项。当前窗口不会收集密码。若取消或遇到错误，先复查状态。系统若要求批准扩展，请自行核实来源并在「隐私与安全性」处理，手动重启。
@@ -27,6 +29,16 @@
 
 ~~~bash
 shasum -a 256 -c SHA256SUMS
+~~~
+
+## 只读诊断与窗口
+
+按 ⌘R 重新检测。按 ⌘W 关窗，点击程序坞或按 ⌘1 重开。按 ⌘Q 退出。系统更改进行中若选择强制结束，系统授权的任务可能仍在执行。请勿同时启动其他安装器。建议先等待系统返回结果。
+
+如果应用已放在「应用程序」中，也可以在终端运行只读检查。此命令不触发授权、安装或 API 请求。退出码 0 只说明系统版本符合要求且包内两类组件通过校验，退出码 2 表示版本或完整性异常。报告中不能确认的项目会标为未知。
+
+~~~bash
+"/Applications/Harvey Siri Lab.app/Contents/MacOS/HarveySiriLab" --check
 ~~~
 
 ## 软件边界
@@ -43,6 +55,7 @@ shasum -a 256 -c SHA256SUMS
 ~~~bash
 git clone https://github.com/yushu-ing/MacOverseas.git ../MacOverseas-lab
 git -C ../MacOverseas-lab checkout --detach d974b6f1a4601fafa8be11a945a70cf7a9072f7d
+python3 Lab/preflight.py ../MacOverseas-lab
 bash Lab/build.sh ../MacOverseas-lab
 ~~~
 
