@@ -2,7 +2,7 @@ import Foundation
 
 enum Edition {
     static let display = "0.2.0 Beta 3"
-    static let build = "17"
+    static let build = "18"
 }
 
 enum NoticeKind { case info, warning, failure, cancelled }

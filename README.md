@@ -1,6 +1,6 @@
-# Harvey Siri Lab 0.2.0 Beta 3 · Build 17
+# Harvey Siri Lab 0.2.0 Beta 3 · Build 18
 
-**Build 17 · [独立版原生偏好与还原](Lab/SESSION.md)**。独立版新增经本人确认的单次偏好切换和还原。仅处理系统记录中两项均未标记不可用、地区策略与用户缓存一致且均显示非大陆信号、偏好为千问、助手标志为关的情况。国行 27.3 实测中 ChatGPT 已被标记不可用，切换不会执行。若出现 Qwen Extension，请选 Not Now。
+**Build 18 · [重启后的原生设置与还原](Lab/SESSION.md)**。重启后打开 Harvey Session，自动复核系统记录。可选保存重启前的状态作对照。Harvey 不会自动切换偏好、接管外部组件或强制修改资格。只有 Siri 和系统 Compose 均明确显示 ChatGPT 并实际返回结果，才可手动通过。国行真机仍待验收。
 
 **原生接入尚未实现，暂不发布完整实验版。** 本分支只认可国行 Apple 芯片 Mac（macOS 27.3+）上由系统直接提供的 ChatGPT。系统设置必须能启用 ChatGPT 扩展，备忘录的系统创作框必须显示 Compose with ChatGPT，且两个入口都要返回真实结果。
 

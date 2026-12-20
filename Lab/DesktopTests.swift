@@ -75,10 +75,68 @@ final class LabUITests: XCTestCase {
         consent.click()
         confirm.click()
         XCTAssertTrue(choice.waitForNonExistence(timeout: 6))
+        XCTAssertTrue(siri.waitForExistence(timeout: 6))
+        XCTAssertFalse(choice.exists)
         XCTAssertFalse(app.staticTexts["trial-confirmed"].exists)
         app.typeKey("q", modifierFlags: .command)
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 5))
         print("PASS standalone choice and restore, separate confirmations and no automatic acceptance")
+    }
+
+    @MainActor func testRestartReview() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--mainland-read-only", "--setup-view"]
+        app.launch()
+        let save = app.buttons["save-review"].firstMatch
+        let forget = app.buttons["forget-review"].firstMatch
+        XCTAssertTrue(app.buttons["siri-home"].waitForExistence(timeout: 10))
+        if forget.exists { forget.click() }
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        save.click()
+        XCTAssertTrue(forget.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["direct-setup"].exists)
+        app.typeKey("q", modifierFlags: .command)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 5))
+
+        // Simulate another boot using the same disposable fixture container.
+        app.launchArguments = ["--later-boot", "--setup-view"]
+        app.launch()
+        let picker = app.popUpButtons["trial-siri"].firstMatch
+        XCTAssertTrue(picker.waitForExistence(timeout: 10))
+        let summary = app.staticTexts["restart-summary"].firstMatch
+        let information = summary.label + String(describing: summary.value ?? "")
+        XCTAssertTrue(information.contains("已检测到重启") && information.contains("标记已解除"))
+        XCTAssertFalse(app.buttons["direct-setup"].exists)
+        XCTAssertFalse(app.staticTexts["trial-confirmed"].exists)
+        XCTAssertFalse(app.buttons["trial-choice"].exists)
+        picker.click()
+        app.menuItems["可设置 ChatGPT"].firstMatch.click()
+        XCTAssertTrue(app.buttons["direct-setup"].waitForExistence(timeout: 5))
+        picker.click()
+        app.menuItems["已开启 ChatGPT"].firstMatch.click()
+        let composer = app.popUpButtons["trial-compose"].firstMatch
+        XCTAssertTrue(composer.waitForExistence(timeout: 5))
+        composer.click()
+        app.menuItems["Write with Siri"].firstMatch.click()
+        XCTAssertTrue(app.buttons["classic-settings"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.checkBoxes["trial-compose-result"].exists)
+        XCTAssertFalse(app.staticTexts["trial-confirmed"].exists)
+        composer.click()
+        app.menuItems["ChatGPT"].firstMatch.click()
+        let answer = app.checkBoxes["trial-siri-result"].firstMatch
+        let draft = app.checkBoxes["trial-compose-result"].firstMatch
+        XCTAssertTrue(answer.waitForExistence(timeout: 5))
+        answer.click()
+        XCTAssertFalse(app.staticTexts["trial-confirmed"].exists)
+        XCTAssertTrue(draft.waitForExistence(timeout: 5))
+        draft.click()
+        XCTAssertTrue(app.staticTexts["trial-confirmed"].waitForExistence(timeout: 5))
+        forget.click()
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        app.typeKey("q", modifierFlags: .command)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 5))
+        print("PASS simulated new boot, fresh provider selection, classic review, both result controls and checkpoint removal")
     }
 
     // Use the real app button on the disposable hosted desktop. Never inspect

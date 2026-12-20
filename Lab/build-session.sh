@@ -12,7 +12,10 @@ python3 - "$app/Contents/Info.plist" <<'PY'
 import plistlib, sys
 from pathlib import Path
 info = plistlib.loads(Path("Lab/Info.plist").read_bytes())
-assert info["LSMinimumSystemVersion"] == "27.3"
+if info["LSMinimumSystemVersion"] != "27.3" or info["CFBundleVersion"] != "18":
+    raise ValueError("Wrong standalone deployment or version")
+if not Path("Lab/SESSION.md").read_text().startswith("# Harvey Session · Beta 3 Build 18\n"):
+    raise ValueError("Standalone guide does not match the build")
 info.update(CFBundleIdentifier="io.github.haiwei971-ui.harvey-siri-session",
             CFBundleName="Harvey Session", CFBundleExecutable="HarveySession")
 Path(sys.argv[1]).write_bytes(plistlib.dumps(info))
@@ -20,11 +23,14 @@ PY
 xcrun swiftc -swift-version 5 -parse-as-library Lab/{Plan,Partner,NativeChoice,ChoiceCheck}.swift -o "$work/choices"
 "$work/choices" | tee "$work/choices.log"
 grep -q '^PASS 3456 standalone native-choice cases' "$work/choices.log"
+xcrun swiftc -swift-version 5 -parse-as-library Lab/{Plan,Partner,NativeChoice,RestartReview,RestartCheck}.swift -o "$work/restart"
+"$work/restart" | tee "$work/restart.log"
+grep -q '^PASS 2304 restart report cases' "$work/restart.log"
 xcrun swift Lab/Icon.swift "$work/HarveyLab.iconset"
 iconutil -c icns "$work/HarveyLab.iconset" -o "$app/Contents/Resources/HarveyLab.icns"
 xcrun swiftc -D SESSION_TRIAL -D NATIVE_SELECTION -swift-version 5 -target arm64-apple-macos27.3 \
     -O -whole-module-optimization -parse-as-library \
-    Lab/{Plan,Partner,PartnerPreferences,Hardware,NativeSettings,NativeChoice,SessionTrial}.swift -o "$bin"
+    Lab/{Plan,Partner,PartnerPreferences,Hardware,NativeSettings,NativeChoice,RestartReview,SessionTrial}.swift -o "$bin"
 codesign --force --sign - --options runtime "$app"
 codesign --verify --strict "$app"
 lipo "$bin" -verify_arch arm64
@@ -33,6 +39,13 @@ python3 - "$bin" <<'PY'
 from pathlib import Path
 import subprocess, sys
 p = Path(sys.argv[1])
+contents = p.parent.parent
+expected = {"MacOS", "MacOS/HarveySession", "Resources", "Resources/HarveyLab.icns",
+            "Info.plist", "_CodeSignature", "_CodeSignature/CodeResources"}
+items = list(contents.rglob("*"))
+if any(f.is_symlink() for f in items) or {str(f.relative_to(contents)) for f in items} != expected:
+    raise ValueError("Unexpected item in the standalone application")
+print("PASS standalone file allowlist, no helper, driver, startup item or alternate client")
 payload = p.read_bytes()
 if b"ExternalAIModel&view=setUpChatGPT" not in payload:
     raise ValueError("Missing ChatGPT setup destination")

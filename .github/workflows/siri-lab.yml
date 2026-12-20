@@ -39,13 +39,23 @@ jobs:
       - run: python3 Lab/preflight.py .lab-vendor
       - name: Compile for 27.3 and test a read-only host fixture
         run: bash Lab/build.sh .lab-vendor
+  session:
+    runs-on: xcode-27
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: bash scripts/platform.sh
+      - name: Build and test the independent app without vendor sources
+        run: bash Lab/build-session.sh
       # Only the standalone native choice trial. Privileged helpers and vendor
       # components are excluded. Tests use an in-memory store.
-      - name: Archive native selection and restore for a physical Mac
+      - name: Archive standalone restart review for a physical Mac
         if: github.ref == 'refs/heads/experimental/siri-lab'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: HarveySession-build17-native-choice-arm64
+          name: HarveySession-build18-native-resume-arm64
           path: |
             dist/session/HarveySession-arm64.zip
             dist/session/SHA256SUMS
@@ -55,4 +65,4 @@ jobs:
       - name: Report system acceptance separately from build success
         run: |
           echo '### Native ChatGPT on CH/A — unverified' >> "$GITHUB_STEP_SUMMARY"
-          echo 'Native preference trial with per-action review. No full Lab release. macOS must offer ChatGPT in both Siri and Compose.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Post-restart comparison and per-action review. No full Lab release. macOS must offer ChatGPT in both Siri and Compose.' >> "$GITHUB_STEP_SUMMARY"

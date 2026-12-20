@@ -22,15 +22,15 @@ struct TrialView: View {
     @State private var details = false
     @State private var review: ChoiceReview?
     @State private var applying = false
-    @State private var generation = 0
+    @State private var restart = RestartReview(defaults: .standard)
+    @State private var boot: UUID?
+    @State private var scanID = UUID()
+    @State private var checking = true
+    @State private var stable = false
 
-    private var busy: Bool { opening || applying }
-    private var conflictingResult: Bool {
-        guard let snapshot else { return false }
-        return check.observed == .enabled && (snapshot.partner.chatGPT == .blocked ||
-            snapshot.partner.access.denied)
-    }
-    private var passed: Bool { check.confirmed && !conflictingResult }
+    private var busy: Bool { opening || applying || checking }
+    private var conflictingResult: Bool { snapshot?.resultConflict(check) ?? false }
+    private var passed: Bool { stable && check.confirmed && !conflictingResult }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -41,24 +41,30 @@ struct TrialView: View {
                     Text("Harvey Session · Beta 3 (\(Edition.build))").foregroundStyle(.secondary)
                 }
                 Spacer()
-                if applying { ProgressView().controlSize(.small) }
+                if applying || checking { ProgressView().controlSize(.small) }
+                Button("重新读取") { rescan() }
+                    .disabled(busy || review != nil).keyboardShortcut("r")
+                    .accessibilityIdentifier("reread-provider")
                 Button("退出") { NSApp.terminate(nil) }.disabled(applying)
             }.padding(20)
             Divider()
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 14) {
                     if let snapshot {
-                        setup(snapshot)
-                        if check.observed == .enabled || check.observed == .qwen { writing }
-                        choiceControls(snapshot)
+                        restartPanel(snapshot)
                         if !message.isEmpty {
                             Text(message).foregroundStyle(.secondary).textSelection(.enabled)
                                 .accessibilityIdentifier("handoff-message")
                         }
+                        if stable {
+                            setup(snapshot)
+                            if check.observed != .unchecked { writing(snapshot) }
+                            choiceControls(snapshot)
+                        }
                         DisclosureGroup("查看本机记录", isExpanded: $details) {
                             VStack(alignment: .leading, spacing: 6) {
                                 Text("macOS \(snapshot.versionText) · \(snapshot.region.rawValue)")
-                                Text(snapshot.partner.summary)
+                                Text("本次 · " + snapshot.partner.summary)
                                 Text(snapshot.providerHint)
                                 Text("仅供核对。系统界面和实际返回决定验收结果。")
                             }.font(.callout).foregroundStyle(.secondary).padding(.top, 5)
@@ -74,36 +80,112 @@ struct TrialView: View {
             HStack {
                 Image(systemName: passed ? "checkmark.circle.fill" : "info.circle")
                     .foregroundStyle(passed ? Color.green : Color.secondary)
-                Text(conflictingResult ? "扩展记录与界面冲突，请重新核对" : check.verdict.rawValue).font(.callout)
+                Text(stable ? (snapshot?.nativeStatus(check) ?? "待核对") :
+                        (checking ? "正在核对系统记录…" : "尚未读取到稳定记录")).font(.callout)
                     .accessibilityIdentifier(passed ? "trial-confirmed" : "trial-incomplete")
                 Spacer()
-                Button("重置记录") { check = Acceptance(); message = "" }
-                    .disabled(busy).help("仅清空本窗口的手动记录，不改系统设置。")
+                Button("复制脱敏状态") { copyReport() }
+                    .disabled(busy || !stable).accessibilityIdentifier("copy-handoff")
+                Button("重置核对") { check = Acceptance(); message = "" }
+                    .disabled(busy).help("仅清空本窗口的手动记录，保留对照和还原记录。")
             }.padding(16)
         }
-        .frame(width: 570, height: 606)
+        .frame(width: 596, height: 628)
         .sheet(item: $review) { request in
-            ChoiceSheet(request: request, cancel: { review = nil }) {
+            ChoiceSheet(request: request, cancel: { if review?.id == request.id { review = nil } }) {
                 commit(request)
             }.id(request.id)
         }
-        .task(id: phase) {
-            guard !applying, phase == .active || snapshot == nil else { return }
-            let epoch = generation
-            let current = await Task.detached { Hardware.updatingProvider(Snapshot()) }.value
-            guard !Task.isCancelled, epoch == generation, !applying else { return }
-            if let previous = snapshot, current != previous {
-                review = nil
-                check = Acceptance()
-                message = "扩展相关记录已变化，请按当前界面重新选择。"
-            }
-            snapshot = current
+        .task(id: scanID) { await readProviders(scanID) }
+        .onChange(of: phase) { _, current in
+            if current == .active && !applying { rescan() }
         }
         .onDisappear {
             review = nil
             check = Acceptance()
             message = ""
         }
+    }
+
+    private func rescan() {
+        guard !applying else { return }
+        review = nil
+        checking = true
+        stable = false
+        scanID = UUID()
+    }
+
+    @MainActor private func readProviders(_ id: UUID) async {
+        guard id == scanID, !applying else { return }
+        checking = true
+        stable = false
+        let before = snapshot
+        var samples = NativeSamples()
+        #if HARVEY_UI_FIXTURE
+        boot = Hardware.fixtureBoot
+        #else
+        boot = RestartReview.currentBoot()
+        #endif
+        restart = RestartReview(defaults: .standard)
+        while !samples.complete {
+            if samples.count > 0 {
+                do { try await Task.sleep(for: .milliseconds(500)) } catch { return }
+            }
+            let current = await Task.detached(priority: .userInitiated) {
+                Hardware.updatingProvider(Snapshot())
+            }.value
+            guard !Task.isCancelled, id == scanID, !applying else { return }
+            samples.accept(current, baseline: before)
+        }
+        if samples.changed || !samples.stable {
+            review = nil
+            check = Acceptance()
+            message = samples.stable ? "扩展记录已变化，请按当前界面重新核对。" : ""
+        }
+        snapshot = samples.last
+        stable = samples.stable
+        checking = false
+    }
+
+    @ViewBuilder private func restartPanel(_ state: Snapshot) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(stable ? restart.summary(state, boot: boot) :
+                     (checking ? "正在重新读取…" : "记录仍在变化，请稍后重新读取。"))
+                    .font(.callout.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("restart-summary")
+                Spacer()
+                if restart.hasRecord {
+                    Button("删除对照") {
+                        let ok = RestartReview.forget(defaults: .standard)
+                        restart = RestartReview(defaults: .standard)
+                        message = ok ? "已删除对照。未清除原偏好还原记录。" : "删除失败，请稍后再试。"
+                    }.accessibilityIdentifier("forget-review")
+                } else {
+                    Button("保存重启前状态") {
+                        let ok = RestartReview.save(state, boot: boot, defaults: .standard)
+                        restart = RestartReview(defaults: .standard)
+                        message = ok ? "已保存到本机。重启后请重新打开 Harvey Session。" : "未能保存对照。"
+                    }.disabled(!stable).accessibilityIdentifier("save-review")
+                }
+            }
+            if let prior = restart.previous {
+                Text("保存时 · " + prior.summary).font(.caption).foregroundStyle(.secondary)
+                Text("本次 · " + ProviderRecord(state).summary).font(.caption).foregroundStyle(.secondary)
+            } else if !restart.invalid {
+                Text("可选。只在本机保存提供方状态和启动标记。已重启也可直接核对。")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
+            .background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    @MainActor private func copyReport() {
+        guard !busy, stable, let snapshot else { return }
+        let report = restart.report(snapshot, boot: boot, evidence: check)
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        message = pasteboard.setString(report, forType: .string) ? "已复制脱敏状态。" : "未能复制，请稍后再试。"
     }
 
     @ViewBuilder private func setup(_ state: Snapshot) -> some View {
@@ -136,7 +218,7 @@ struct TrialView: View {
                 ForEach(Observation.allCases, id: \.self) { item in Text(item.rawValue).tag(item) }
             }.accessibilityIdentifier("trial-siri").frame(maxWidth: 350).disabled(busy)
             if check.observed == .available && state.canReviewSettings {
-                Text("仅在系统明确显示 ChatGPT 时选 Set Up 或 Use Extension。若显示 Qwen，请选 Not Now。")
+                Text("仅在系统列出 ChatGPT 时选 Set Up。Siri AI 中选 Set Up Extensions → ChatGPT → Use Extension。若显示 Qwen，请选 Not Now。")
                     .font(.callout).foregroundStyle(.secondary)
             }
             if state.canReviewSettings && (check.observed.missingChatGPT || check.observed == .pending) {
@@ -165,7 +247,7 @@ struct TrialView: View {
         }
     }
 
-    private var writing: some View {
+    private func writing(_ state: Snapshot) -> some View {
         VStack(alignment: .leading, spacing: 9) {
             Divider()
             HStack {
@@ -187,6 +269,14 @@ struct TrialView: View {
                 Text("两处仍显示千问。无需向千问发送文本。若 ChatGPT 被标记为不可用，请保持当前设置。")
             } else if check.composer == .qwen {
                 Text("请关闭旧创作框，保存工作后退出并重新打开备忘录。若新创作框仍标明千问，保留未通过状态，无需发送文字。")
+            } else if state.canReviewClassic(check) {
+                Text("Write with Siri 无法确认是 ChatGPT 创作。若要试用 Siri Classic，可在系统设置中自行关闭 Siri，再点 Turn On Siri → Use Siri Classic。此操作会暂时停用 Siri，请重新核对扩展和创作框。")
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack {
+                    Button("查看 Siri 模式") { navigate(.siri) }
+                        .accessibilityIdentifier("classic-settings")
+                    Link("Apple 说明", destination: URL(string: "https://support.apple.com/guide/mac-help/turn-on-and-activate-siri-mchlb66b4ad6/27/mac/27")!)
+                }
             } else if check.composer != .unchecked {
                 Text(check.composer.hint)
             }
@@ -212,7 +302,7 @@ struct TrialView: View {
     }
 
     @MainActor private func commit(_ request: ChoiceReview) {
-        guard !busy, review?.id == request.id else { return }
+        guard !busy, stable, review?.id == request.id else { return }
         review = nil
         guard snapshot == request.snapshot, check == request.evidence, request.deadline > .now else {
             message = "确认过期或系统状态已变化。没有执行。"
@@ -220,7 +310,7 @@ struct TrialView: View {
         }
         #if NATIVE_SELECTION || HARVEY_UI_FIXTURE
         applying = true
-        generation += 1
+        stable = false
         message = ""
         let evidence = check
         check = Acceptance()
@@ -244,12 +334,13 @@ struct TrialView: View {
             snapshot = current
             message = result.text
             applying = false
+            rescan()
         }
         #endif
     }
 
     @MainActor private func navigate(_ pane: NativeSettings) {
-        guard !busy, review == nil else { return }
+        guard !busy, stable, review == nil else { return }
         opening = true
         message = ""
         Task {

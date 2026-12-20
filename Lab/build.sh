@@ -55,9 +55,8 @@ if [[ "${GITHUB_ACTIONS:-}" = true && "${RUNNER_ENVIRONMENT:-}" = github-hosted 
   grep -q '^PASS read-only host window' "$work/check.log"
 fi
 mkdir -p dist
-bash Lab/build-session.sh
 python3 Lab/verification.py "$app"
-archive="HarveySiriLab-0.2.0-beta.3-build.17-arm64.zip"
+archive="HarveySiriLab-0.2.0-beta.3-build.18-arm64.zip"
 ditto -c -k --keepParent "$app" "$work/$archive"
 ditto -x -k "$work/$archive" "$work/out"
 copy="$work/out/Harvey Siri Lab.app"

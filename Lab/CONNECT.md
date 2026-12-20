@@ -1,6 +1,6 @@
 # 国行 Mac 的系统 ChatGPT 扩展
 
-**Build 17 · [独立版原生偏好与还原](SESSION.md)**。独立版新增经本人确认的单次偏好切换和还原。仅处理系统记录中两项均未标记不可用、地区策略与用户缓存一致且均显示非大陆信号、偏好为千问、助手标志为关的情况。国行 27.3 实测中 ChatGPT 已被标记不可用，切换不会执行。若出现 Qwen Extension，请选 Not Now。
+**Build 18 · [重启后的原生设置与还原](SESSION.md)**。重启后打开 Harvey Session，自动复核系统记录。可选保存重启前的状态作对照。Harvey 不会自动切换偏好、接管外部组件或强制修改资格。只有 Siri 和系统 Compose 均明确显示 ChatGPT 并实际返回结果，才可手动通过。国行真机仍待验收。
 
 **目前未通过原生验收。** 若系统只有 Qwen，且备忘录显示 Compose with Qwen，这两处已足以判定未通过。无需向千问发送内容，也无需重复校对。
 
@@ -49,6 +49,12 @@
 切回 Harvey 时会只读复查区码、地区输入、缓存和提供方记录。记录未变时保留核对结果。记录变化后取消待确认操作并清除旧结果，避免将上一次的通过状态套用到新的设置。旧缓存路径仍要求明确的非 CH/A 区码。另见上面的单次会话试验。检测到大陆策略信号时暂停写入扩展偏好。
 
 如果旧命令只返回「状态未知」，请用[只读检查](READ-ONLY.md)区分未读到列表、没有 ChatGPT 项和缺少不可用标志。无需发送原始配置。检查结果不会打开或切换任何服务。
+
+### Build 18 重启后接续
+
+打开 Harvey Session 或返回前台会重新读取当前状态，需要连续两次结果一致才显示操作。保存的对照不参与任何写入决定，外部安装不会获得 Harvey 的管理权限。程序不安装登录项，不调用资格刷新命令。完整流程见[重启后接续](SESSION.md)。
+
+Apple 分别说明了 [Siri Classic](https://support.apple.com/guide/mac-help/turn-on-and-activate-siri-mchlb66b4ad6/27/mac/27) 和 [Compose with ChatGPT](https://support.apple.com/guide/mac-help/writing-tools-write-improve-summarize-mchldcd6c260/mac)。只出现 Write with Siri 时，开启 ChatGPT 的 Siri 用户可以自行评估经典模式。是否出现 ChatGPT 仍由系统决定，重新选择 Siri 模式不会授予资格。
 
 ### Build 17 独立版
 

@@ -17,6 +17,12 @@ private final class DesktopPartner: PartnerStore {
 }
 
 enum Hardware {
+    static var fixtureBoot: UUID? {
+        let changed = CommandLine.arguments.contains("--later-boot")
+        return UUID(uuidString: changed ? "00000000-0000-4000-8000-000000000002" :
+                                         "00000000-0000-4000-8000-000000000001")
+    }
+
     static var choiceStore: PartnerStore { DesktopPartner.shared }
     @MainActor static func writingSupport() -> WritingSupport { .supported }
     static func updatingProvider(_ baseline: Snapshot) -> Snapshot { read() }
@@ -38,6 +44,13 @@ enum Hardware {
             snapshot.eligibility.policyInputs = [.device]
             snapshot.sessionRegion = .mainland
             snapshot.partner = Partner(selection: .chatGPT, enabled: true, chatGPT: .blocked, qwen: .notBlocked)
+        }
+        if CommandLine.arguments.contains("--later-boot") {
+            snapshot.protection = .standard
+            snapshot.eligibility.readable = true
+            snapshot.eligibility.policy = .other
+            snapshot.sessionRegion = .other
+            snapshot.partner = Partner(selection: .chatGPT, enabled: true, chatGPT: .notBlocked, qwen: .notBlocked)
         }
         if CommandLine.arguments.contains("--partner-fixture") {
             snapshot.protection = .standard
