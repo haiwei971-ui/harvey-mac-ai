@@ -65,7 +65,7 @@ struct Checks {
         s.conflict = true
         precondition(!s.allows(.reloadSession, observed: .qwen))
         s = stale
-        s.version.minorVersion = 2
+        s.version = .init(majorVersion: 27, minorVersion: 2, patchVersion: 9)
         precondition(!s.allows(.reloadSession, observed: .qwen))
         let model = LabModel()
         model.state = stale
