@@ -12,23 +12,27 @@ struct Proposal: Identifiable {
 @MainActor
 final class LabModel: ObservableObject {
     @Published var state: Snapshot?
+    @Published private(set) var writingSupport = WritingSupport.unknown
     @Published var evidence = Acceptance()
     @Published var proposal: Proposal?
     @Published private(set) var scanning = false
     @Published private(set) var working: Change?
     @Published var notice: Notice?
     @Published var closeRequested = false
-    @Published var copied = false
+    enum CopiedItem { case report, sample }
+    @Published var copied: CopiedItem?
     var busy: Bool { scanning || working != nil }
 
     func scan() {
         guard !busy && proposal == nil else { return }
         scanning = true
-        copied = false
+        copied = nil
         notice = nil
         evidence = Acceptance()
         Task {
-            state = await Task.detached(priority: .userInitiated) { Hardware.read() }.value
+            let fresh = await Task.detached(priority: .userInitiated) { Hardware.read() }.value
+            writingSupport = Hardware.writingSupport()
+            state = fresh
             scanning = false
         }
     }
@@ -50,7 +54,7 @@ final class LabModel: ObservableObject {
               active.snapshot.allows(active.change, observed: active.observed) else { expire(active); return }
         proposal = nil
         working = active.change
-        copied = false
+        copied = nil
         notice = nil
         evidence = Acceptance()
         Task {
@@ -58,6 +62,7 @@ final class LabModel: ObservableObject {
                 Components.run(active.change, checked: active.snapshot, observed: active.observed)
             }.value
             let updated = await Task.detached { Hardware.read() }.value
+            writingSupport = Hardware.writingSupport()
             state = updated
             notice = response.verified(after: active.change, snapshot: updated)
             working = nil
@@ -65,12 +70,13 @@ final class LabModel: ObservableObject {
         }
     }
 
-    func copyReport() {
+    func copy(_ item: CopiedItem) {
         guard !busy, let state else { return }
+        let text = item == .sample ? Proofread.sample : state.report(evidence, support: writingSupport)
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
-        copied = pasteboard.setString(state.report(evidence), forType: .string)
-        if !copied { notice = Notice(.warning, "未能复制。请稍后再试。") }
+        copied = pasteboard.setString(text, forType: .string) ? item : nil
+        if copied == nil { notice = Notice(.warning, "未能复制。请稍后再试。") }
     }
 }
 
@@ -143,7 +149,7 @@ final class LabDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         model.proposal = nil
         model.evidence = Acceptance()
-        model.copied = false
+        model.copied = nil
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
@@ -162,7 +168,7 @@ enum HarveyLab {
     static func main() {
         if Array(CommandLine.arguments.dropFirst()) == ["--check"] {
             let state = Hardware.read()
-            print(state.report(Acceptance()))
+            print(state.report(Acceptance(), support: Hardware.writingSupport()))
             print("检查范围 · 只读环境与安装包完整性，未验证 ChatGPT")
             exit(state.supported && state.locationAssetsOK && state.regionAssetsOK ? 0 : 2)
         }

@@ -1,18 +1,34 @@
-# Harvey Siri Lab 0.2.0 Beta 1
+# Harvey Siri Lab 0.2.0 Beta 2
 
-**Build 7 · Apple 芯片 · macOS 27.3+ · 小范围测试候选**
+**Build 8 · Apple 芯片 · macOS 27.3+ · 小范围测试候选**
 
 本版面向希望在系统 Siri 中使用 ChatGPT 的国行 Mac 用户。先打开应用做只读检查，再对照「系统设置 → Siri → 扩展」选择实际显示的内容。若系统已允许启用 ChatGPT，直接走系统设置即可。
 
 [使用与还原](README.md) · [随包说明](BetaNotes.txt) · [测试记录](https://github.com/haiwei971-ui/harvey-mac-ai/actions/workflows/siri-lab.yml?query=branch%3Aexperimental%2Fsiri-lab)
 
-## 与 Build 6 的区别
+## Beta 2 的诊断变化
+
+如果系统只列出 Qwen，即使它显示 Off，也选「只有千问」。无需启用千问或输入密钥。SIP 开启时，Harvey 保持只读检测，隐藏不可执行的新实验。已经安装过的组件仍有独立的还原区。
+
+| 结果 | 能确认什么 |
+| --- | --- |
+| 设备端模型接口返回 deviceNotEligible | Harvey 当前不能使用系统默认模型。该返回值不提供 Siri 扩展列表，也不能据此推断正在下载 |
+| 系统资格线索未见拒绝标记 | 只读到一项内部提示，无法确认 ChatGPT 资格 |
+| AppKit 报告支持写作工具 | 系统报告具备该功能。是否已启用、能否校对还需要实测 |
+| 备忘录校对返回结果 | 此次基础校对可用，ChatGPT 两项验收保持未确认 |
+| SIP 已开启 | 本版不提供新系统实验。没有读取启动安全等级，也不能用 SIP 解释扩展列表 |
+
+点击「复制测试段落」，粘贴到新备忘录的正文并选中整段，右键选择 Writing Tools → Proofread（写作工具 → 校对）。若显示 “Try a longer selection”，请选择「提示选区过短」，选中整段后重试。此提示不能判断校对是否可用。在 Harvey 中选择实际结果，再按「复制脱敏状态」。只记录结果分类，不读取选中文本。切换扩展选项、重新检测或关闭窗口都会清空本次手动记录。
+
+参考 [Apple 写作工具说明](https://support.apple.com/zh-cn/guide/mac-help/mchldcd6c260/mac)、[AppKit 支持状态](https://developer.apple.com/documentation/appkit/nswritingtoolscoordinator/iswritingtoolsavailable) 和 [系统模型状态](https://developer.apple.com/documentation/foundationmodels/systemlanguagemodel/availability-swift.enum/unavailablereason)。
+
+## 继承的保护措施
 
 | 场景 | 本版处理 |
 | --- | --- |
 | 原始国家码缓存暂时消失，或还原写入未生效 | 保留原始备份，核实写回内容及锁定状态后才清理 |
 | 组件返回未知结果，或卸载失败却包含成功字样 | 不再报告成功，安装和卸载后复查本机文件 |
-| 正在下载模型或尚未开启 Apple 智能 | 暂停新的系统实验，仍可还原 |
+| 模型报告未就绪或未启用 | 暂停新的系统实验，仍可还原 |
 | 区码或定位组件损坏 | 只阻止涉及损坏组件的操作，独立保留另一项还原路径 |
 | 再次打开授权框 | 不继承上次勾选。两分钟后失效，系统状态变化时需重新确认 |
 | 操作中尝试关闭窗口 | 显示当前进度及退出风险，保留手动退出选项 |
@@ -20,6 +36,8 @@
 | 反馈问题 | 可复制分类状态，原始系统日志、路径和坐标均不进入报告 |
 
 ## 测试范围
+
+- 增加 CH/A、SIP 开启、仅千问、模型接口不可用的模拟场景，覆盖 3 种 AppKit 状态和 5 种手动校对结果。
 
 - 只读桌面测试使用单独编译的测试程序。它不链接安装器，不请求管理员权限。区码、模型状态及授权响应均为模拟数据。
 - 定位恢复测试使用内存替身。通过测试只能说明模拟条件下的状态判断正确。
@@ -32,6 +50,7 @@
 
 - [ ] 比对构建号和 SHA-256，确认目标为 Apple 芯片和 macOS 27.3 或更新系统。
 - [ ] 首次启动无密码请求。检测详情、设置跳转和复制脱敏状态均正常。
+- [ ] 只有千问且 SIP 开启时，核对模型原因、校对结果、安装入口隐藏，确认没有弹出授权请求。
 - [ ] 取消确认，再次打开不继承勾选。取消系统授权后检查状态未误报。
 - [ ] 关窗重开、最小化恢复、完全退出后均能移动窗口和 Finder 临时文件。
 - [ ] 在专用机器上经机主授权完成所选组件安装，重启后复查安装记录和区码。记录系统是否真实提供 ChatGPT。

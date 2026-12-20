@@ -59,6 +59,39 @@ struct Checks {
         state.protection = limited
         precondition(!state.allows(.install, observed: .qwen))
         state.version = .init(majorVersion: 27, minorVersion: 3, patchVersion: 0)
+        var domestic = state
+        domestic.protection = regular
+        domestic.readiness = .ineligible
+        domestic.eligibility.readable = true
+        let demo = LabModel()
+        demo.state = domestic
+        demo.evidence.observed = .qwen
+        precondition(domestic.next(demo.evidence).contains("SIP 已开启"))
+        precondition(!domestic.offersExperiment(.qwen) && !domestic.offersExperiment(.absent))
+        precondition(domestic.caution == nil && domestic.eligibility.hint.contains("资格未确认"))
+        for action in Change.allCases {
+            demo.propose(action)
+            precondition(demo.proposal == nil)
+        }
+        for support in WritingSupport.allCases {
+            for answer in Proofread.allCases {
+                demo.evidence.proofread = answer
+                let report = domestic.report(demo.evidence, support: support)
+                precondition(report.contains("deviceNotEligible") && !report.contains("modelNotReady"))
+                precondition(report.contains("资格未确认") && report.contains(support.rawValue))
+                precondition(report.contains("手动校对 " + answer.rawValue) && !report.contains(Proofread.sample))
+                precondition(!demo.evidence.confirmed && !report.contains("手动通过"))
+                precondition(report.contains("ChatGPT · Siri 未确认 · 写作工具 未确认"))
+            }
+        }
+        demo.evidence.observed = .enabled
+        precondition(demo.evidence.proofread == .untested && !demo.evidence.confirmed)
+        precondition(domestic.next(demo.evidence).contains("验收"))
+        precondition(domestic.next(Acceptance()).contains("Qwen"))
+        precondition(Readiness.pending.reason == "modelNotReady")
+        precondition(Proofread.tooShort.guidance.contains("尚无测试结论"))
+        precondition(Proofread.sample.split(separator: " ").count > 35)
+        print("PASS mainland 27.3 no writes, independent AppKit support and proofread matrix (15 cases)")
         precondition(state.allows(.install, observed: .qwen))
         for observed in [Observation.unchecked, .available, .enabled, .pending] {
             precondition(!state.allows(.install, observed: observed))
@@ -84,8 +117,10 @@ struct Checks {
         ] as [String: Any]]
         state.eligibility = Eligibility(try PropertyListSerialization.data(fromPropertyList: sample, format: .binary, options: 0))
         precondition(state.eligibility.externalBoot && !state.allows(.install, observed: .qwen))
+        precondition(state.eligibility.hint.contains("外置启动"))
         state.eligibility = Eligibility(Data("invalid".utf8))
         precondition(!state.eligibility.denied && !state.eligibility.externalBoot)
+        precondition(state.eligibility.hint.contains("无法读取"))
         state.installed = true
         state.owned = true
         precondition(!state.allows(.install, observed: .absent) && !state.allows(.locate, observed: .qwen))

@@ -2,6 +2,8 @@
 // not include Operations.swift, the vendor engine, helpers or payloads.
 import Foundation
 enum Hardware {
+    @MainActor static func writingSupport() -> WritingSupport { .supported }
+
     static func read() -> Snapshot {
         var snapshot = Snapshot()
         snapshot.version = .init(majorVersion: 27, minorVersion: 3, patchVersion: 0)
@@ -10,6 +12,11 @@ enum Hardware {
         snapshot.protection = .limited
         snapshot.regionAssetsOK = true
         snapshot.locationAssetsOK = true
+        if CommandLine.arguments.contains("--mainland-read-only") {
+            snapshot.readiness = .ineligible
+            snapshot.protection = .standard
+            snapshot.eligibility.readable = true
+        }
         return snapshot
     }
 }

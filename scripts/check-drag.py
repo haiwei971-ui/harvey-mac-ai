@@ -61,7 +61,8 @@ args = ["xcodebuild", "-project", str(project), "-scheme", "HarveyMenu", "-confi
         "-parallel-testing-enabled", "NO", "-only-testing:HarveyUITests/DragTests/testDragAfterClose", "test"]
 if lab:
     result = work / "Lab.xcresult"
-    args[-1:-1] = ["-resultBundlePath", str(result), "-only-testing:HarveyUITests/LabUITests/testConsentAndWindow"]
+    args[-1:-1] = ["-resultBundlePath", str(result), "-only-testing:HarveyUITests/LabUITests/testConsentAndWindow",
+                   "-only-testing:HarveyUITests/LabUITests/testMainlandReadOnly"]
 test = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=300)
 if lab:
     attachments = work / "attachments"
@@ -73,7 +74,7 @@ if lab:
     if manifest.is_file():
         for suite in json.loads(manifest.read_text()):
             for entry in suite.get("attachments", []):
-                for name in ("start", "review", "acceptance"):
+                for name in ("start", "review", "acceptance", "mainland"):
                     if entry.get("suggestedHumanReadableName", "").startswith("HarveyLab-" + name):
                         source = attachments / Path(entry["exportedFileName"]).name
                         if source.read_bytes().startswith(bytes.fromhex("89504e470d0a1a0a")):
@@ -90,7 +91,8 @@ for marker in ("PASS dragged the main window", "PASS Finder moved a temporary fi
         raise SystemExit("Missing " + marker)
 if lab:
     for marker in ("PASS cancel did not carry consent", "PASS busy close keeps progress visible",
-                   "PASS actual close and Command-1 reopen", "Executed 2 tests, with 0 failures"):
+                   "PASS actual close and Command-1 reopen", "PASS mainland read-only diagnosis",
+                   "Executed 3 tests, with 0 failures"):
         if marker not in test.stdout:
             print(test.stdout[-2200:])
             raise SystemExit("Missing " + marker)

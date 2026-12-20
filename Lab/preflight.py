@@ -17,12 +17,20 @@ def expect_rejection(path, name):
 
 def check(upstream):
     info = plistlib.loads((HERE / "Info.plist").read_bytes())
-    if info["LSMinimumSystemVersion"] != "27.3" or info["CFBundleVersion"] != "7":
-        raise ValueError("Mac target or build disagrees with Beta 1")
+    if info["LSMinimumSystemVersion"] != "27.3" or info["CFBundleVersion"] != "8":
+        raise ValueError("Mac target or build disagrees with Beta 2")
     workflow = (HERE.parent / ".github/workflows/siri-lab.yml").read_text()
     if "ref: " + MANIFEST["commit"] not in workflow or "repository: " + MANIFEST["repository"] not in workflow:
         raise ValueError("Pinned source differs from workflow")
     build = (HERE / "build.sh").read_text()
+    archive = "HarveySiriLab-0.2.0-beta.2-arm64"
+    plan = (HERE / "Plan.swift").read_text()
+    if not all(check in text for check, text in [
+        (archive + ".zip", build), ("dist/" + archive + ".zip", workflow),
+        ("name: " + archive, workflow), ('static let display = "0.2.0 Beta 2"', plan),
+        ('static let build = "8"', plan), ("Beta 2  ·  Build 8", (HERE / "BetaNotes.txt").read_text())
+    ]):
+        raise ValueError("Beta package, notes and application version must agree")
     production = next(l for l in build.splitlines() if l.startswith("files="))
     if any(x in production for x in ["Check", "Tests", "Fixture", "*"]):
         raise ValueError("Test-only code in binary build list")

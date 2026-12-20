@@ -1,8 +1,8 @@
 import Foundation
 
 enum Edition {
-    static let display = "0.2.0 Beta 1"
-    static let build = "7"
+    static let display = "0.2.0 Beta 2"
+    static let build = "8"
 }
 
 enum NoticeKind { case info, warning, failure, cancelled }
@@ -27,7 +27,7 @@ enum Region: String {
 }
 
 enum Protection: String {
-    case standard = "签名检查开启", limited = "内核扩展签名例外", unsafe = "保护范围异常", unknown = "配置未知"
+    case standard = "SIP 已开启", limited = "内核扩展签名例外", unsafe = "保护范围异常", unknown = "配置未知"
 
     init(_ output: String) {
         let lines = output.lowercased().split(whereSeparator: \.isNewline).map {
@@ -53,8 +53,38 @@ enum Protection: String {
 }
 
 enum Readiness: String {
-    case ready = "设备端模型就绪", off = "Apple 智能未开启", pending = "模型尚未就绪"
-    case ineligible = "设备端模型不可用", unknown = "模型状态未知"
+    case ready = "可供应用使用", off = "系统报告未启用", pending = "模型尚未就绪"
+    case ineligible = "应用无法使用", unknown = "模型状态未知"
+
+    var reason: String {
+        switch self {
+        case .ready: return "available"
+        case .off: return "appleIntelligenceNotEnabled"
+        case .pending: return "modelNotReady"
+        case .ineligible: return "deviceNotEligible"
+        case .unknown: return "unknown"
+        }
+    }
+}
+
+// AppKit describes platform support only. Keep this out of authorization snapshots.
+enum WritingSupport: String, CaseIterable {
+    case unknown = "未检测", supported = "支持此功能", unsupported = "未报告支持"
+}
+
+enum Proofread: String, CaseIterable {
+    case untested = "尚未测试", works = "返回结果", tooShort = "提示选区过短", failed = "灰色或其他报错", missing = "没有此选项"
+
+    static let sample = "Yesterday our team meet at the library to plan a small event for next weekend. We was hoping to invite several friends, but nobody have confirmed the time yet. Please check the schedule and let me know if there is any changes before Friday."
+
+    var guidance: String {
+        switch self {
+        case .untested: return "把测试段落粘贴到新备忘录的正文，选中整段，右键选择「写作工具 → 校对」（Proofread）。"
+        case .tooShort: return "“Try a longer selection” 表示选区过短，尚无测试结论。请选中整段正文再试，避免只选标题。"
+        case .works: return "你已确认系统校对可用。校对不验证 ChatGPT，也不要求开启千问。"
+        case .failed, .missing: return "核对设备和 Siri 的语言、储存空间及屏幕使用时间限制。仅凭校对失败无法判断原因。"
+        }
+    }
 }
 
 /// Only use negative hints. These undocumented inputs can disappear on update.
@@ -63,6 +93,11 @@ struct Eligibility: Equatable {
     var readable = false
     var externalBoot = false
     var denied = false
+    var hint: String {
+        if externalBoot { return "提示外置启动限制" }
+        if denied { return "提示资格受限" }
+        return readable ? "未见拒绝标记，资格未确认" : "无法读取或识别"
+    }
     init(_ data: Data? = nil) {
         guard let data, data.count <= 2_097_152,
               let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
@@ -81,12 +116,14 @@ struct Eligibility: Equatable {
 enum Observation: String, CaseIterable {
     case unchecked = "尚未查看", qwen = "只有千问", absent = "无扩展", pending = "ChatGPT 灰色"
     case available = "可设置 ChatGPT", enabled = "已开启 ChatGPT"
+    var missingChatGPT: Bool { self == .qwen || self == .absent }
 }
 
 struct Acceptance: Equatable {
     var observed = Observation.unchecked {
-        didSet { if oldValue != observed { siri = false; writing = false } }
+        didSet { if oldValue != observed { siri = false; writing = false; proofread = .untested } }
     }
+    var proofread = Proofread.untested
     var siri = false
     var writing = false
     var confirmed: Bool { observed == .enabled && siri && writing }
@@ -190,42 +227,47 @@ struct Snapshot: Equatable {
         return nil
     }
 
+    func offersExperiment(_ observed: Observation) -> Bool {
+        [Change.install, .refresh, .locate].contains { allows($0, observed: observed) }
+    }
+
     func next(_ check: Acceptance) -> String {
         guard supported else { return "需要 macOS 27.3 或更高版本。" }
         switch check.observed {
         case .unchecked:
-            return "先在系统设置的 Siri 页面查看「扩展」，再选择实际看到的选项。"
+            return "若扩展列表只有 Qwen，即使显示 Off，也请选择「只有千问」。"
         case .enabled:
             if check.confirmed { return "你已确认 Siri 与系统写作工具均返回 ChatGPT 结果。" }
             return "请用下方两个示例验收。只在系统明确标明由 ChatGPT 提供结果时勾选。"
         case .available:
             return "在 Siri 中点 ChatGPT → 设置 → 启用。可选择不登录。完成后更新上方选择。"
         case .pending:
-            return "保持供电和联网，等待 Apple 智能资源完成下载。若仍为灰色，请检查屏幕使用时间和服务可用地区。"
+            return "灰色表示入口存在，尚不能确认原因。请检查屏幕使用时间、资源下载和服务可用地区。"
         case .qwen, .absent: break
         }
         if let caution { return caution }
-        if readiness == .off { return "请先在 Siri 设置中开启 Apple 智能，然后重新检测。" }
+        if readiness == .off { return "系统模型接口报告未启用。请核对系统设置中的 Apple 智能状态，再重新检测。" }
         if readiness == .pending { return "模型尚未就绪，请保持联网和供电，待下载完成再检测。" }
         if owned && region == .mainland {
             return "到「隐私与安全性」核对待批准的 RegionSpoof，批准后手动重启。若仍为 CH/A，请停止并检查或还原。"
         }
         if !owned && region != .mainland { return "未确认 CH/A，不安装区码组件。请核对账户地区、Siri 语言及 ChatGPT 服务可用性。" }
-        if protection != .limited {
-            return "当前安全策略不符合实验条件。请先阅读风险与恢复说明。Harvey 不会替你更改启动安全性或 SIP。"
-        }
+        if protection == .standard { return "SIP 已开启，Harvey 已停用系统实验。请保留当前保护设置。" }
+        if protection != .limited { return "系统保护状态异常或无法确认，Harvey 已停用系统实验。" }
         if !owned { return "仅在已备份、了解内核扩展风险并决定继续时，单独确认安装。" }
         if region != .us { return "尚未读到 LL/A。重启后重新检测，勿反复安装。" }
         if eligibility.denied { return "系统资格仍未通过。请核对语言、账户地区和启动盘。必要时单独刷新资格。" }
         return "系统报告 LL/A。若仍只有千问，请先核对服务地区和账户。定位实验会影响全机，完成后重启并重新查看 Siri。"
     }
 
-    func report(_ check: Acceptance) -> String {
+    func report(_ check: Acceptance, support: WritingSupport = .unknown) -> String {
         ["Harvey Siri Lab \(Edition.display) (\(Edition.build)) · macOS \(versionText)", "区码 \(region.rawValue) · \(protection.rawValue)",
-         "\(readiness.rawValue) · 资格提示 \(!eligibility.readable ? "未知" : eligibility.externalBoot ? "外置启动限制" : eligibility.denied ? "未通过" : "未见明确限制")",
+         "设备端模型接口 · \(readiness.rawValue) (\(readiness.reason))",
+         "系统资格线索 · \(eligibility.hint)",
+         "写作工具支持 (AppKit) · \(support.rawValue) · 手动校对 \(check.proofread.rawValue)",
          "本机记录 · \(ownershipLabel) · 定位备份目录 \(locationStore ? "存在" : "未确认")",
          "包内校验 · 区码 \(regionAssetsOK ? "通过" : "失败") · 定位 \(locationAssetsOK ? "通过" : "失败")",
          "手动观察 · \(check.observed.rawValue)",
-         "Siri \(check.siri ? "手动通过" : "未确认") · 写作工具 \(check.writing ? "手动通过" : "未确认")"].joined(separator: "\n")
+         "ChatGPT · Siri \(check.siri ? "手动通过" : "未确认") · 写作工具 \(check.writing ? "手动通过" : "未确认")"].joined(separator: "\n")
     }
 }

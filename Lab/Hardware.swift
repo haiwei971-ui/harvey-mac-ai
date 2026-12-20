@@ -1,9 +1,14 @@
 import Foundation
 import FoundationModels
+import AppKit
 import IOKit
 import Darwin
 
 enum Hardware {
+    @MainActor static func writingSupport() -> WritingSupport {
+        NSWritingToolsCoordinator.isWritingToolsAvailable ? .supported : .unsupported
+    }
+
     static func read() -> Snapshot {
         var s = Snapshot()
         s.region = Region(readRegion())

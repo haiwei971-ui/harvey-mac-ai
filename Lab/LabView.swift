@@ -53,7 +53,7 @@ struct LabView: View {
                         Text("Siri 与 ChatGPT").font(.title2.bold())
                         Text(Edition.display).font(.caption.weight(.medium)).foregroundStyle(.secondary)
                     }
-                    Text("系统扩展检测 · 仅在当前 Mac 运行").font(.callout).foregroundStyle(.secondary)
+                    Text("本机检测 · 扩展列表由你确认").font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
                 if model.busy { ProgressView().controlSize(.small) }
@@ -90,7 +90,10 @@ struct LabView: View {
                         summary(s)
                         settings(s)
                         if check.observed == .enabled { verify }
-                        else if [.qwen, .absent].contains(check.observed) { experiments(s) }
+                        else if check.observed.missingChatGPT {
+                            if s.offersExperiment(check.observed) { experiments(s) }
+                            if s.supported { proofread }
+                        }
                         if s.owned || s.locationStore { recovery(s) }
                     }.padding(.horizontal, 22).padding(.vertical, 16)
                 } else { Text("正在检查本机环境与组件…").padding(35) }
@@ -100,14 +103,14 @@ struct LabView: View {
                 Link("风险与还原", destination: URL(string: "https://github.com/haiwei971-ui/harvey-mac-ai/blob/experimental/siri-lab/Lab/README.md")!)
                 Link("Apple 说明", destination: URL(string: "https://support.apple.com/zh-hans/guide/mac-help/mchlfc5cf131/27/mac/27")!)
                 Spacer()
-                Button { model.copyReport() } label: {
-                    Label(model.copied ? "已复制" : "复制脱敏状态", systemImage: model.copied ? "checkmark" : "doc.on.doc")
+                Button { model.copy(.report) } label: {
+                    Label(model.copied == .report ? "已复制" : "复制脱敏状态", systemImage: model.copied == .report ? "checkmark" : "doc.on.doc")
                 }.disabled(model.busy || model.state == nil).help("仅复制状态分类与手动验收结果，不含密码、账户或坐标。")
             }.font(.callout).padding(.horizontal, 22).padding(.vertical, 13)
         }
         .frame(minWidth: 530, idealWidth: 610, minHeight: 460, idealHeight: 655)
         .sheet(item: $model.proposal) { item in ConsentView(model: model, item: item).id(item.id) }
-        .onChange(of: model.evidence) { model.copied = false }
+        .onChange(of: model.evidence) { model.copied = nil }
     }
 
     private func summary(_ s: Snapshot) -> some View {
@@ -117,15 +120,22 @@ struct LabView: View {
                 Divider()
                 metric("当前区码", s.region.rawValue, "globe")
                 Divider()
-                metric("设备端模型", s.readiness.rawValue, "cpu")
+                metric("设备端模型接口", s.readiness.rawValue, "cpu")
             }.fixedSize(horizontal: false, vertical: true)
+            if s.readiness == .ineligible {
+                Text("系统未向 Harvey 提供设备端模型。这个结果不能判断 Siri 是否提供 ChatGPT。")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("model-limit")
+            }
             Divider()
             DisclosureGroup(isExpanded: $details) {
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 6) {
-                    GridRow { Text("系统保护"); Text(s.protection.rawValue) }
+                    GridRow { Text("系统保护"); Text(s.protection.rawValue + " · 未检测启动安全等级") }
+                    GridRow { Text("模型接口返回"); Text(s.readiness.reason).font(.callout.monospaced()) }
+                    GridRow { Text("写作工具支持"); Text(model.writingSupport.rawValue + " · 需另行实测") }
                     GridRow { Text("本机组件"); Text(s.ownershipLabel) }
                     GridRow { Text("包内校验"); Text("区码 \(s.regionAssetsOK ? "通过" : "异常") · 定位 \(s.locationAssetsOK ? "通过" : "异常")") }
-                    GridRow { Text("系统资格提示"); Text(!s.eligibility.readable ? "不可读或格式未知" : s.eligibility.denied ? "未通过" : "未见明确限制") }
+                    GridRow { Text("系统资格线索"); Text(s.eligibility.hint) }
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
             } label: {
                 Text("检测详情").font(.callout.weight(.medium))
@@ -147,20 +157,50 @@ struct LabView: View {
     private func settings(_ s: Snapshot) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("检查系统扩展").font(.headline)
+                Text("Siri 扩展").font(.headline)
                 Spacer()
                 Button("打开 Siri 设置") { openSettings() }.buttonStyle(.borderedProminent)
             }
-            Text("在「系统设置 → Siri → 扩展」查看可用选项。这里无需输入 API 密钥。")
-                .foregroundStyle(.secondary)
+            if check.observed == .unchecked {
+                Text("打开「系统设置 → Apple 智能与 Siri」，查看「扩展」（Extension）。")
+                    .foregroundStyle(.secondary)
+            }
             Picker("设置页显示", selection: $model.evidence.observed) {
                 ForEach(Observation.allCases, id: \.self) { status in Text(status.rawValue).tag(status) }
             }.accessibilityIdentifier("observation")
+            if check.observed.missingChatGPT {
+                Text(check.observed == .qwen ? "你看到的列表只有千问，未列出 ChatGPT。" : "你在设置中没有看到扩展。")
+                    .font(.callout.weight(.medium)).accessibilityIdentifier("extension-observation")
+            }
             if s.caution != s.next(check) && check.observed != .enabled {
                 Text(s.next(check)).font(.callout).fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(11)
                     .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 9))
+                    .accessibilityIdentifier("next-step")
             }
+        }.card()
+    }
+
+    private var proofread: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("单独测试系统校对").font(.headline)
+                Spacer()
+                Text("AppKit · " + model.writingSupport.rawValue).font(.callout).foregroundStyle(.secondary)
+            }
+            Text(check.proofread.guidance).fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+            HStack {
+                Picker("校对结果", selection: $model.evidence.proofread) {
+                    ForEach(Proofread.allCases, id: \.self) { result in Text(result.rawValue).tag(result) }
+                }.accessibilityIdentifier("proofread")
+                Spacer()
+                Button(model.copied == .sample ? "已复制测试段落" : "复制测试段落") { model.copy(.sample) }
+                    .accessibilityIdentifier("copy-sample")
+                    .help("将一段虚构的英文示例写入剪贴板，不会读取备忘录或自动运行校对。")
+            }
+            Text("仅记录所选结果。系统支持、校对成功和 ChatGPT 可用分别判断。")
+                .font(.caption).foregroundStyle(.secondary)
         }.card()
     }
 
