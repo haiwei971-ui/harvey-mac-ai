@@ -9,9 +9,11 @@ enum Hardware {
         NSWritingToolsCoordinator.isWritingToolsAvailable ? .supported : .unsupported
     }
 
+    static func readPartner() -> Partner { PartnerPreferences().read() }
+
     static func read() -> Snapshot {
         var s = Snapshot()
-        s.partner = PartnerPreferences().read()
+        s.partner = readPartner()
         s.region = Region(readRegion())
         s.protection = Protection(protectionText())
         // Only this single current-user preference. No account or location database.

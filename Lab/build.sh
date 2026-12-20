@@ -46,6 +46,7 @@ if [[ "${GITHUB_ACTIONS:-}" = true && "${RUNNER_ENVIRONMENT:-}" = github-hosted 
   grep -q '^PASS 900 policy/cache/UI cases' "$work/check.log"
   grep -q '^PASS 1620 native selection gates' "$work/check.log"
   grep -q '^PASS 8 structured provider states' "$work/check.log"
+  grep -q '^PASS CH/A blocked ChatGPT' "$work/check.log"
   grep -q '^PASS read-only host window' "$work/check.log"
 fi
 mkdir -p dist

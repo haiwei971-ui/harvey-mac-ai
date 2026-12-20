@@ -33,7 +33,7 @@ function run() {
         const on = read("siri.generativeassistantsettings", "isEnabled")
         const name = selected === gpt ? "ChatGPT" : selected === qwen ? "千问" : "未知"
         return "扩展记录 · ChatGPT " + entry(list, gpt) + " · 千问 " + entry(list, qwen) +
-            " · 偏好 " + name + " · 开关 " + flag(on, "开", "关")
+            " · 偏好 " + name + " · Siri 助手标志 " + flag(on, "开", "关")
     } catch (_) {
         return "扩展记录 · 读取异常，未得出结论"
     }
@@ -42,6 +42,8 @@ HARVEY
 ```
 
 这段命令只在本机读取当前用户的偏好。不会写入配置、启动 Siri、发送文本或联网，也不需要密码。记录字段是 macOS 的实现细节，可能随版本变化。此检查不能启用 ChatGPT。
+
+旧版输出里的「开关」现称「Siri 助手标志」。它来自 `com.apple.siri.generativeassistantsettings` 的 `isEnabled`，不含提供方名称。已经得到结果的用户无需重跑。即使此项为开，偏好也是 ChatGPT，只要 ChatGPT 仍标记不可用，重复选择同一偏好就无法解除该标记。这个结果没有说明标记的原因。
 
 | ChatGPT 一栏 | 含义 |
 | --- | --- |

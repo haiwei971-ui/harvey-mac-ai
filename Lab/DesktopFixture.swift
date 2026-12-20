@@ -18,6 +18,7 @@ private final class DesktopPartner: PartnerStore {
 
 enum Hardware {
     @MainActor static func writingSupport() -> WritingSupport { .supported }
+    static func readPartner() -> Partner { read().partner }
 
     static func read() -> Snapshot {
         var snapshot = Snapshot()
@@ -33,7 +34,7 @@ enum Hardware {
             snapshot.eligibility.readable = true
             snapshot.eligibility.policy = .mainland
             snapshot.sessionRegion = .mainland
-            snapshot.partner = Partner(selection: .chatGPT, enabled: false, chatGPT: .blocked, qwen: .notBlocked)
+            snapshot.partner = Partner(selection: .chatGPT, enabled: true, chatGPT: .blocked, qwen: .notBlocked)
         }
         if CommandLine.arguments.contains("--partner-fixture") {
             snapshot.protection = .standard

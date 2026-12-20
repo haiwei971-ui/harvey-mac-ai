@@ -370,6 +370,7 @@ struct Snapshot: Equatable {
         guard supported else { return "需要 macOS 27.3 或更高版本。" }
         switch check.observed {
         case .unchecked:
+            if let conflict = partner.selectionConflict { return conflict }
             return "若扩展列表只有 Qwen，即使显示 Off，也请选择「只有千问」。"
         case .enabled:
             if check.confirmed { return "你已确认 Siri 与系统写作工具均返回 ChatGPT 结果。" }
@@ -387,6 +388,7 @@ struct Snapshot: Equatable {
         if partner.restricted {
             return "检测到受管理或受限的偏好，已暂停切换。请在系统设置中核对智能扩展和写作工具限制。"
         }
+        if let conflict = partner.selectionConflict { return conflict }
         if partner.backup != .none {
             return "请重新打开 Siri 设置核对扩展。偏好记录不代表系统已经启用 ChatGPT。"
         }
@@ -400,10 +402,10 @@ struct Snapshot: Equatable {
             if check.observed == .qwen && partner.canChoose && check.composer == .unchecked {
                 return "请核对备忘录的 Compose 提供方。如果两处都显示千问，可检查是否适合切换偏好。"
             }
-            return "系统记录中有 ChatGPT。请到 Siri 设置核对实际入口，扩展开启或状态不明时不会切换偏好。"
+            return "系统记录中有 ChatGPT。请到 Siri 设置核对实际入口。Siri 助手标志为开或未知时不会切换偏好。"
         }
         if partner.chatGPTUnavailable == true && protection == .standard {
-            return "SIP 已开启。系统记录将 ChatGPT 标为不可用，不能通过切换偏好开启。即使历史选择为 ChatGPT，也以系统入口为准。"
+            return "系统记录将 ChatGPT 标为不可用，不能通过切换偏好开启。请以系统入口为准。"
         }
         if eligibility.policy == .mainland && protection == .standard && check.observed == .qwen {
             return "SIP 已开启。系统地区策略与当前千问入口一致。刷新缓存不能切换提供方，无需重复校对或启用千问。"

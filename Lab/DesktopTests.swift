@@ -89,15 +89,17 @@ final class LabUITests: XCTestCase {
         let picker = app.popUpButtons.firstMatch
         XCTAssertTrue(picker.waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["model-limit"].waitForExistence(timeout: 4))
+        let next = app.staticTexts["next-step"].firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 4))
+        XCTAssertTrue((next.label + String(describing: next.value ?? "")).contains("偏好已是 ChatGPT"))
         picker.click()
         app.menuItems["只有千问"].firstMatch.click()
         let proofread = app.popUpButtons["proofread"].firstMatch
         XCTAssertTrue(proofread.waitForExistence(timeout: 5))
         let composer = app.popUpButtons["composer"].firstMatch
         XCTAssertTrue(composer.waitForExistence(timeout: 3))
-        let next = app.staticTexts["next-step"].firstMatch
         XCTAssertTrue(next.exists)
-        XCTAssertTrue((next.label + String(describing: next.value ?? "")).contains("SIP"))
+        XCTAssertTrue((next.label + String(describing: next.value ?? "")).contains("标为不可用"))
         XCTAssertFalse(app.buttons["change-安装国行区码组件"].exists)
         XCTAssertFalse(app.buttons["change-刷新当前用户的智能服务"].exists)
         XCTAssertFalse(app.buttons["authorize"].exists)
@@ -115,6 +117,8 @@ final class LabUITests: XCTestCase {
         let provider = app.staticTexts["compose-hint"].firstMatch
         XCTAssertTrue((provider.label + String(describing: provider.value ?? "")).contains("创作入口显示千问"))
         XCTAssertFalse(app.buttons["change-尝试选择系统 ChatGPT"].exists)
+        let verdict = app.staticTexts["native-verdict"].firstMatch
+        XCTAssertTrue((verdict.label + String(describing: verdict.value ?? "")).contains("Siri 和创作均显示千问"))
         let picture = XCTAttachment(data: app.windows.firstMatch.screenshot().pngRepresentation, uniformTypeIdentifier: "public.png")
         picture.name = "HarveyLab-mainland"
         picture.lifetime = .keepAlways

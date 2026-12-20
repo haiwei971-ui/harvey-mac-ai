@@ -37,17 +37,27 @@ def check_probe():
         ({"AllLLMUISettings": {gpt: {"unavailable": 0}}}, "未标记不可用"),
     ]
     # Exercise the ObjC bridge using Foundation dictionaries, without setting real preferences.
-    for entries, label in cases:
-        entries.update(selectedLLMId="private-value", isEnabled=False)
-        encoded = json.dumps(json.dumps(entries))
-        source = f"$.NSJSONSerialization.JSONObjectWithDataOptionsError($({encoded}).dataUsingEncoding($.NSUTF8StringEncoding), 0, null)"
+    def simulate(entries, assistant):
+        domains = {"generativepartnerservicesettings": entries, "siri.generativeassistantsettings": assistant}
+        encoded = json.dumps(json.dumps(domains))
+        source = f"$.NSJSONSerialization.JSONObjectWithDataOptionsError($({encoded}).dataUsingEncoding($.NSUTF8StringEncoding), 0, null).objectForKey(domain)"
         fake = shell.replace('$.NSUserDefaults.standardUserDefaults.persistentDomainForName("com.apple." + domain)', source)
         if fake == shell:
             raise ValueError("Fixture cannot replace preference reader")
-        out = evaluate(fake)
-        if not out.startswith("扩展记录 · ChatGPT " + label + " · 千问 ") or not out.endswith("偏好 未知 · 开关 关") or "private-value" in out:
+        return evaluate(fake)
+
+    for entries, label in cases:
+        entries.update(selectedLLMId="private-value")
+        out = simulate(entries, {"isEnabled": False})
+        if not out.startswith("扩展记录 · ChatGPT " + label + " · 千问 ") or not out.endswith("偏好 未知 · Siri 助手标志 关") or "private-value" in out:
             raise ValueError("Unexpected provider classification for " + label)
-    print("PASS read-only macOS probe and 8 structured preference samples")
+    conflict = {"selectedLLMId": gpt, "isEnabled": False, "AllLLMUISettings": {
+        gpt: {"unavailable": True}, qwen: {"unavailable": False}
+    }}
+    out = simulate(conflict, {"isEnabled": True})
+    if out != "扩展记录 · ChatGPT 标记不可用 · 千问 未标记不可用 · 偏好 ChatGPT · Siri 助手标志 开":
+        raise ValueError("Assistant and partner domains must remain independent")
+    print("PASS read-only macOS probe, 8 structured preference samples and independent assistant flag")
 
 
 if __name__ == "__main__":

@@ -32,6 +32,8 @@ struct Partner: Equatable {
     }
 
     var selection: Provider?
+    // siri.generativeassistantsettings.isEnabled carries no provider identity.
+    // Treat true or unknown as a veto on preference changes, never as proof of activation.
     var enabled: Bool?
     var chatGPT = Entry.noList
     var qwen = Entry.noList
@@ -74,11 +76,17 @@ struct Partner: Equatable {
         backup == .qwen && !restricted && enabled == false && selection == .chatGPT
     }
 
+    var selectionConflict: String? {
+        guard selection == .chatGPT, chatGPT == .blocked else { return nil }
+        return "偏好已是 ChatGPT，但系统记录将它标为不可用。Siri 助手标志不能证明 ChatGPT 已启用。无需重复切换偏好。"
+    }
+
     var summary: String {
         let which = selection?.title ?? "未知"
         let status = enabled.map { $0 ? "开" : "关" } ?? "未知"
-        return "偏好 " + which + " · 开关 " + status + " · ChatGPT " + chatGPT.rawValue +
-            " · 千问 " + qwen.rawValue + (restricted ? " · 受限" : "")
+        return "偏好 " + which + " · Siri 助手标志 " + status + " · ChatGPT " + chatGPT.rawValue +
+            " · 千问 " + qwen.rawValue + (restricted ? " · 受限" : "") +
+            (selectionConflict == nil ? "" : " · 所选提供方被标为不可用")
     }
 
     var recoveryHelp: String {
@@ -86,7 +94,7 @@ struct Partner: Equatable {
         if selection == .qwen { return "当前偏好已是千问。可仅清除 Harvey 的本次还原记录。" }
         if restricted { return "偏好受到管理或限制。无法写入，请保留还原记录。" }
         if selection != .chatGPT { return "提供方已变更或不可读。不会覆盖当前选择。" }
-        if enabled != false { return "如需还原，请先在系统设置关闭扩展，再重新检测。不会自动关闭或转发请求。" }
+        if enabled != false { return "未能确认 Siri 助手标志为关，暂停还原并保留记录。请核对系统设置后重新检测。" }
         return "可恢复为之前的千问偏好。还原不启用千问。"
     }
 }
@@ -116,7 +124,7 @@ enum PartnerTransaction {
             guard store.select(.chatGPT) else { return uncertain }
             staged.selection = .chatGPT
             guard store.read() == staged else { return uncertain }
-            return Notice(.info, "已读回 ChatGPT 偏好，尚未启用。请重新打开 Siri 设置，查看是否出现 ChatGPT，并由你决定是否开启。")
+            return Notice(.info, "已读回 ChatGPT 偏好，启用状态未确认。请重新打开 Siri 设置，查看是否出现 ChatGPT，并由你决定是否开启。")
         case .restorePartner:
             guard expected.canRestore, store.select(.qwen) else { return uncertain }
             var restored = expected

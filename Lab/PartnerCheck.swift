@@ -85,11 +85,39 @@ extension Checks {
             }
         }
         precondition(count == 1620 && allowed == 1)
-        s.partner = disabled
         var evidence = Acceptance()
         evidence.observed = .qwen
         evidence.composer = .qwen
-        precondition(s.next(evidence).contains("标为不可用") && !s.report(evidence).contains("手动通过"))
+        for flag in [true, false, nil] as [Bool?] {
+            s.partner = Partner.parse(selection: chat, settings: stale, enabled: flag, restricted: false, backup: .none)
+            let report = s.report(evidence)
+            let value = flag.map { $0 ? "开" : "关" } ?? "未知"
+            precondition(s.next(Acceptance()).contains("偏好已是 ChatGPT"))
+            precondition(s.next(evidence).contains("标为不可用") && !report.contains("手动通过"))
+            precondition(report.contains("Siri 助手标志 " + value) && report.contains(NativeVerdict.bothQwen.rawValue))
+            precondition(report.contains("所选提供方被标为不可用"))
+            precondition(Change.allCases.allSatisfy { !s.allows($0, observed: .qwen, composer: .qwen) })
+            let store = MemoryPartner(s.partner)
+            let blocked = PartnerTransaction.run(.chooseChatGPT, expected: s.partner, store: store)
+            precondition(blocked.kind != .info && store.writes.isEmpty && store.state == s.partner)
+        }
+        let changed = Partner.parse(selection: chat, settings: stale, enabled: true, restricted: false, backup: .none)
+        let foreground = LabModel()
+        s.partner = Partner.parse(selection: chat, settings: sample, enabled: true, restricted: false, backup: .none)
+        precondition(s.partner.selectionConflict == nil)
+        foreground.state = s
+        foreground.evidence.observed = .enabled
+        foreground.evidence.composer = .chatGPT
+        foreground.evidence.siri = true
+        foreground.evidence.writing = true
+        foreground.copied = .report
+        foreground.reconcilePartner(s.partner, after: s)
+        precondition(foreground.evidence.confirmed && foreground.copied == .report)
+        foreground.reconcilePartner(changed, after: s)
+        precondition(foreground.evidence == Acceptance() && foreground.copied == nil)
+        precondition(foreground.state?.partner == changed && foreground.notice?.kind == .warning)
+        foreground.reconcilePartner(known, after: s)
+        precondition(foreground.state?.partner == changed)
         s.partner = known
         precondition(!s.offersExperiment(.qwen, composer: .qwen))
         let dialog = LabModel()
@@ -99,8 +127,17 @@ extension Checks {
         let prompt = dialog.proposal!
         dialog.confirm(prompt, consented: false)
         precondition(!dialog.busy)
-        dialog.state?.partner.enabled = true
+        dialog.reconcilePartner(changed, after: s)
+        precondition(dialog.proposal == nil && dialog.state?.partner == changed)
         dialog.confirm(prompt, consented: true)
+        precondition(!dialog.busy)
+        print("PASS CH/A blocked ChatGPT, independent assistant flag, foreground recheck and stale consent")
+        dialog.state = s
+        dialog.evidence = evidence
+        dialog.propose(.chooseChatGPT)
+        let retry = dialog.proposal!
+        dialog.state?.partner.enabled = true
+        dialog.confirm(retry, consented: true)
         precondition(!dialog.busy && dialog.proposal == nil)
         let db = MemoryPartner(known)
         func act(_ change: Change, _ store: MemoryPartner) -> Notice {

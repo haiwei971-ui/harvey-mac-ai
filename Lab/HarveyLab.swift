@@ -25,9 +25,34 @@ final class LabModel: ObservableObject {
     enum CopiedItem { case report, sample }
     @Published var copied: CopiedItem?
     var busy: Bool { scanning || working != nil }
+    private var partnerRefresh: Task<Void, Never>?
+
+    // System Settings can change the provider while this window is in the background.
+    // Keep observations on ordinary app switches. Never run a system action on return.
+    func refreshPartner() {
+        partnerRefresh?.cancel()
+        guard !busy, let baseline = state, baseline.supported else { return }
+        partnerRefresh = Task { [weak self] in
+            let current = await Task.detached(priority: .utility) { Hardware.readPartner() }.value
+            guard !Task.isCancelled else { return }
+            self?.reconcilePartner(current, after: baseline)
+        }
+    }
+
+    func reconcilePartner(_ current: Partner, after baseline: Snapshot) {
+        guard !busy, state == baseline, baseline.partner != current else { return }
+        proposal = nil
+        evidence = Acceptance()
+        copied = nil
+        state?.partner = current
+        if notice == nil || notice?.kind == .info {
+            notice = Notice(.warning, "系统扩展记录已变化，之前的核对结果已清空。请以当前 Siri 设置和创作面板为准。")
+        }
+    }
 
     func scan() {
         guard !busy && proposal == nil else { return }
+        partnerRefresh?.cancel()
         scanning = true
         copied = nil
         notice = nil
@@ -61,6 +86,7 @@ final class LabModel: ObservableObject {
             return
         }
         if active.change == .reloadSession { reloadRequested = true }
+        partnerRefresh?.cancel()
         proposal = nil
         working = active.change
         copied = nil
@@ -136,6 +162,10 @@ final class LabDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSApp.windowsMenu = windows
         show()
         model.scan()
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        if window?.isVisible == true { model.refreshPartner() }
     }
 
     @objc func show() {
