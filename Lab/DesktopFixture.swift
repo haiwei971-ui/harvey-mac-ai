@@ -33,6 +33,7 @@ enum Hardware {
             snapshot.protection = .standard
             snapshot.eligibility.readable = true
             snapshot.eligibility.policy = .mainland
+            snapshot.eligibility.language = .matched
             snapshot.eligibility.policyInputs = [.device]
             snapshot.sessionRegion = .mainland
             snapshot.partner = Partner(selection: .chatGPT, enabled: true, chatGPT: .blocked, qwen: .notBlocked)

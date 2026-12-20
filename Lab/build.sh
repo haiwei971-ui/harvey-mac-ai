@@ -24,7 +24,7 @@ flags=(-swift-version 5 -target "$target" -O -whole-module-optimization)
 xcrun swiftc "${flags[@]}" "$prepared/LocationCore.swift" "$prepared/main.swift" -o "$helper"
 codesign --force --sign - --identifier io.github.haiwei971-ui.harvey-siri-lab.location --options runtime "$helper"
 python3 Lab/prepare.py pin "$prepared" "$helper"
-files=(Lab/{Plan,Partner,PartnerPreferences,Hardware,HarveyLab,LabView,NativeEditor,Operations}.swift "$prepared/Engine.swift" "$prepared/Pins.swift")
+files=(Lab/{Plan,Partner,PartnerPreferences,Hardware,HarveyLab,LabView,NativeEditor,Operations,UserSession}.swift "$prepared/Engine.swift" "$prepared/Pins.swift")
 xcrun swiftc "${flags[@]}" -parse-as-library "${files[@]}" -o "$bin"
 codesign --force --sign - --options runtime "$app"
 codesign --verify --strict "$app"
@@ -45,6 +45,7 @@ if [[ "${GITHUB_ACTIONS:-}" = true && "${RUNNER_ENVIRONMENT:-}" = github-hosted 
   grep -q '^PASS mainland 27.3 no writes' "$work/check.log"
   grep -q '^PASS 144 native cases' "$work/check.log"
   grep -q '^PASS 4320 policy/cache/UI cases' "$work/check.log"
+  grep -q '^PASS 720 session retry cases' "$work/check.log"
   grep -q '^PASS 1944 native selection gates' "$work/check.log"
   grep -q '^PASS 8 structured provider states' "$work/check.log"
   grep -q '^PASS CH/A blocked ChatGPT' "$work/check.log"
@@ -52,8 +53,9 @@ if [[ "${GITHUB_ACTIONS:-}" = true && "${RUNNER_ENVIRONMENT:-}" = github-hosted 
   grep -q '^PASS read-only host window' "$work/check.log"
 fi
 mkdir -p dist
+bash Lab/build-session.sh
 python3 Lab/verification.py "$app"
-archive="HarveySiriLab-0.2.0-beta.3-build.14-arm64.zip"
+archive="HarveySiriLab-0.2.0-beta.3-build.15-arm64.zip"
 ditto -c -k --keepParent "$app" "$work/$archive"
 ditto -x -k "$work/$archive" "$work/out"
 copy="$work/out/Harvey Siri Lab.app"

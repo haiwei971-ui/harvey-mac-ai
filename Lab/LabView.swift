@@ -124,9 +124,6 @@ struct LabView: View {
                         if summaryFirst { summary(s) }
                         settings(s)
                         if check.observed == .enabled { verify }
-                        if s.allows(.reloadSession, observed: check.observed, composer: check.composer) {
-                            sessionReload(s)
-                        }
                         if check.observed != .enabled && check.observed != .unchecked {
                             if s.supported { writingTools }
                             if check.observed.missingChatGPT && s.offersExperiment(check.observed, composer: check.composer) { experiments(s) }
@@ -223,24 +220,38 @@ struct LabView: View {
                     ForEach(Observation.allCases, id: \.self) { status in Text(status.rawValue).tag(status) }
                 }.accessibilityIdentifier("observation")
                 Spacer()
-                switch s.review(check) {
-                case .restrictions:
-                    Button("查看屏幕时间限制") { openSettings(.restrictions) }
-                case .language:
-                    Button("打开语言与地区") { openSettings(.language) }
-                case .serviceRegion:
-                    Link("ChatGPT 支持地区", destination: URL(string: "https://help.openai.com/en/articles/7947663-chatgpt-supported-countries")!)
-                        .accessibilityIdentifier("supported-regions")
-                case nil: EmptyView()
+                if s.reloadReason(check.observed, check.composer) != nil && !model.reloadRequested {
+                    option(.reloadSession, s)
+                } else {
+                    reviewLink(s)
                 }
             }
+            if let reason = s.reloadReason(check.observed, check.composer), check.observed == .enabled {
+                Text(model.reloadRequested ? "本次运行已尝试刷新。请重新打开系统创作框。" : reason.detail)
+                    .font(.callout).fixedSize(horizontal: false, vertical: true)
+            }
             if s.caution != s.next(check) && check.observed != .enabled {
-                Text(s.next(check)).font(.callout).fixedSize(horizontal: false, vertical: true)
+                Text(model.reloadRequested && s.reloadReason(check.observed, check.composer) != nil
+                     ? "本次运行已尝试刷新。请核对系统入口，无需重复执行。" : s.next(check))
+                    .font(.callout).fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(11)
                     .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 9))
                     .accessibilityIdentifier("next-step")
             }
         }.card()
+    }
+
+    @ViewBuilder private func reviewLink(_ s: Snapshot) -> some View {
+        switch s.review(check) {
+        case .restrictions:
+            Button("查看屏幕时间限制") { openSettings(.restrictions) }
+        case .language:
+            Button("打开语言与地区") { openSettings(.language) }
+        case .serviceRegion:
+            Link("ChatGPT 支持地区", destination: URL(string: "https://help.openai.com/en/articles/7947663-chatgpt-supported-countries")!)
+                .accessibilityIdentifier("supported-regions")
+        case nil: EmptyView()
+        }
     }
 
     private var writingTools: some View {
@@ -296,20 +307,6 @@ struct LabView: View {
                 option(.clearPartnerBackup, state).fixedSize()
             }
         }.padding(.horizontal, 22).padding(.vertical, 12)
-    }
-
-    private func sessionReload(_ state: Snapshot) -> some View {
-        VStack(alignment: .leading, spacing: 9) {
-            Label("用户缓存仍指向大陆", systemImage: "arrow.clockwise.circle")
-                .font(.headline)
-            if model.reloadRequested {
-                Text("本次运行已尝试刷新。请在 Siri 设置和备忘录中重新查看提供方，无需重复操作。")
-            } else {
-                Text("可让当前用户的智能服务重新读取系统配置。正在进行的写作或 Siri 请求可能中断。刷新无法指定 ChatGPT。")
-                    .fixedSize(horizontal: false, vertical: true)
-                option(.reloadSession, state)
-            }
-        }.card()
     }
 
     private func experiments(_ state: Snapshot) -> some View {

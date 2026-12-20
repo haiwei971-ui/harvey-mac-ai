@@ -44,7 +44,7 @@ shutil.copytree("Sources/HarveyCore", work / "Sources/HarveyCore")
 ui = work / "Sources/HarveyMacAI"
 if lab:
     ui.mkdir()
-    for name in ["HarveyLab", "Plan", "Partner", "LabView", "NativeEditor", "DesktopFixture"]:
+    for name in ["HarveyLab", "Plan", "Partner", "LabView", "NativeEditor", "DesktopFixture", "UserSession"]:
         shutil.copyfile(f"Lab/{name}.swift", ui / f"{name}.swift")
     shutil.copyfile("Lab/DesktopTests.swift", mac / "UITests/LabUITests.swift")
 else:

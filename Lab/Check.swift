@@ -5,6 +5,79 @@ import AppKit
 /// build is a fatal error. It never launches or tests an installed extension.
 @main
 struct Checks {
+    @MainActor static func checkProviderReload(_ base: Snapshot) {
+        var conflict = base
+        conflict.partner = Partner(selection: .chatGPT, enabled: true, chatGPT: .blocked, qwen: .notBlocked)
+        conflict.eligibility.policy = .mainland
+        conflict.eligibility.language = .matched
+        conflict.eligibility.policyInputs = [.device]
+        conflict.sessionRegion = .mainland
+        precondition(conflict.reloadReason(.qwen, .qwen) == .blockedSelection)
+        precondition(Change.allCases.filter { conflict.allows($0, observed: .qwen, composer: .qwen) } == [.reloadSession])
+        var total = 0
+        for observation in Observation.allCases {
+            for composer in ComposeProvider.allCases {
+                for ready in [Readiness.ready, .off, .pending, .ineligible, .unknown] {
+                    for protection in [Protection.standard, .limited, .unknown, .unsafe] {
+                        var s = conflict
+                        s.readiness = ready
+                        s.protection = protection
+                        let expected = observation == .qwen && composer == .qwen && protection == .standard &&
+                            (ready == .ineligible || ready == .ready)
+                        precondition(s.allows(.reloadSession, observed: observation, composer: composer) == expected)
+                        total += 1
+                    }
+                }
+            }
+        }
+        precondition(total == 720)
+        let exclusions: [(inout Snapshot) -> Void] = [
+            { $0.partner.restricted = true }, { $0.partner.access.managed = true },
+            { $0.partner.access.integrations = .denied }, { $0.partner.access.writing = .denied },
+            { $0.partner.backup = .invalid }, { $0.partner.enabled = nil },
+            { $0.partner.selection = .qwen }, { $0.partner.chatGPT = .noFlag },
+            { $0.partner.qwen = .blocked }, { $0.eligibility.language = .mismatch },
+            { $0.eligibility.denied = true }, { $0.eligibility.externalBoot = true },
+            { $0.region = .unknown }, { $0.installed = true }, { $0.conflict = true },
+            { $0.eligibility.policy = .unknown }, { $0.inventoryUnknown = true }
+        ]
+        for change in exclusions {
+            var state = conflict
+            change(&state)
+            precondition(!state.allows(.reloadSession, observed: .qwen, composer: .qwen))
+        }
+        var changed = conflict
+        changed.region = .us
+        changed.eligibility.policy = .other
+        changed.sessionRegion = .other
+        changed.partner.chatGPT = .notBlocked
+        precondition(changed.reloadReason(.enabled, .qwen) == .changedProvider)
+        precondition(changed.reloadReason(.enabled, .chatGPT) == nil)
+        let response = Notice(.info, "")
+        precondition(response.afterReload(from: conflict, to: conflict).text.contains("仍标为不可用"))
+        let failed = Notice(.failure, "denied")
+        precondition(failed.afterReload(from: conflict, to: changed) == failed)
+        var missing = changed
+        missing.partner.chatGPT = .noEntry
+        var samples = [missing, changed, conflict, changed, changed]
+        let updated = UserSession.settled(from: conflict, read: { samples.removeFirst() }, pause: {})
+        precondition(updated == changed && samples.isEmpty)
+        precondition(response.afterReload(from: conflict, to: updated).text.contains("尚未验证"))
+        precondition(response.afterReload(from: conflict, to: missing).kind == .warning)
+        var delayed = [conflict, conflict, conflict, conflict, conflict, changed]
+        let late = UserSession.settled(from: conflict, read: { delayed.removeFirst() }, pause: {})
+        precondition(response.afterReload(from: conflict, to: late).kind == .warning)
+        let suite = "org.example.harvey-check-" + UUID().uuidString
+        let prefs = UserDefaults(suiteName: suite)!
+        defer { prefs.removePersistentDomain(forName: suite) }
+        let now = Date(timeIntervalSince1970: 1800000000)
+        precondition(UserSession.reserve(prefs, at: now))
+        precondition(!UserSession.reserve(prefs, at: now.addingTimeInterval(299)))
+        precondition(!UserSession.reserve(prefs, at: now.addingTimeInterval(-1)))
+        precondition(UserSession.reserve(prefs, at: now.addingTimeInterval(300)))
+        print("PASS 720 session retry cases, 17 vetoes, eventual readback and persisted cooldown")
+    }
+
     @MainActor static func checkRegionalInputs(_ base: Snapshot) throws {
         let fields = Eligibility.Input.allCases
         func sample(_ devicePolicy: Int, _ models: Int, language: [String: Any] = [:], core: Any? = 4) throws -> Eligibility {
@@ -265,6 +338,7 @@ struct Checks {
         domestic.readiness = .ineligible
         domestic.eligibility.readable = true
         try checkSessionReload(domestic)
+        checkProviderReload(domestic)
         try checkRegionalInputs(domestic)
         checkPartner(domestic)
         let demo = LabModel()

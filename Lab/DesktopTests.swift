@@ -70,7 +70,7 @@ final class LabUITests: XCTestCase {
         XCTAssertTrue(approve.isEnabled)
         approve.click()
         let result = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "缓存仍指向大陆。请勿", "缓存仍指向大陆。请勿")).firstMatch
-        XCTAssertTrue(result.waitForExistence(timeout: 6))
+        XCTAssertTrue(result.waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["native-pass"].exists)
         picker.click()
         app.menuItems["只有千问"].firstMatch.click()
@@ -124,6 +124,16 @@ final class LabUITests: XCTestCase {
         XCTAssertFalse(app.buttons["change-尝试选择系统 ChatGPT"].exists)
         let verdict = app.staticTexts["native-verdict"].firstMatch
         XCTAssertTrue((verdict.label + String(describing: verdict.value ?? "")).contains("Siri 和创作均显示千问"))
+        let retry = app.buttons["change-刷新当前用户的智能服务"].firstMatch
+        XCTAssertTrue(retry.waitForExistence(timeout: 4))
+        retry.click()
+        let approve = app.buttons["authorize"].firstMatch
+        XCTAssertTrue(approve.waitForExistence(timeout: 4))
+        XCTAssertFalse(approve.isEnabled)
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(approve.waitForNonExistence(timeout: 4))
+        XCTAssertTrue(retry.exists)
+        print("PASS CH/A Qwen conflict offers only a separately confirmed session refresh")
         let picture = XCTAttachment(data: app.windows.firstMatch.screenshot().pngRepresentation, uniformTypeIdentifier: "public.png")
         picture.name = "HarveyLab-mainland"
         picture.lifetime = .keepAlways

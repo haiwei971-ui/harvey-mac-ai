@@ -100,10 +100,16 @@ final class LabModel: ObservableObject {
             let response = await Task.detached(priority: .userInitiated) {
                 Components.run(active.change, checked: active.snapshot, observed: active.observed, composer: active.composer)
             }.value
-            let updated = await Task.detached { Hardware.read() }.value
+            let updated = await Task.detached {
+                let first = Hardware.read()
+                guard active.change == .reloadSession && response.kind == .info else { return first }
+                return UserSession.settled(from: active.snapshot, read: { Hardware.updatingProvider(first) })
+            }.value
             writingSupport = Hardware.writingSupport()
             state = updated
-            notice = response.verified(after: active.change, snapshot: updated)
+            notice = active.change == .reloadSession
+                ? response.afterReload(from: active.snapshot, to: updated)
+                : response.verified(after: active.change, snapshot: updated)
             working = nil
             closeRequested = false
         }

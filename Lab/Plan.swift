@@ -2,7 +2,7 @@ import Foundation
 
 enum Edition {
     static let display = "0.2.0 Beta 3"
-    static let build = "14"
+    static let build = "15"
 }
 
 enum NoticeKind { case info, warning, failure, cancelled }
@@ -261,7 +261,48 @@ struct Acceptance: Equatable {
     var confirmed: Bool { verdict == .confirmed }
 }
 
+// One user service, three reasons. No route changes a region, device identity
+// or availability flag. Each route requires its own current UI observations.
+enum SessionReason {
+    case cachedRegion, blockedSelection, changedProvider
+
+    var title: String {
+        switch self {
+        case .cachedRegion: return "用户缓存仍指向大陆"
+        case .blockedSelection: return "两个入口仍是千问，尝试重载已选的 ChatGPT"
+        case .changedProvider: return "让系统重新载入提供方"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .cachedRegion: return "地区记录与用户缓存不一致。可以请求当前用户的智能服务重新读取配置。"
+        case .blockedSelection: return "仅尝试排除旧会话。系统仍有大陆策略信号，刷新不会解除地区限制。"
+        case .changedProvider: return "系统记录已选择 ChatGPT，界面仍显示千问。刷新后需重新打开系统创作框。"
+        }
+    }
+}
+
 extension Notice {
+    func afterReload(from original: Snapshot, to fresh: Snapshot) -> Notice {
+        guard kind == .info else { return self }
+        if fresh.partner.restricted || fresh.partner.access.stop || fresh.eligibility.denied {
+            return Notice(.warning, "刷新后系统仍有限制。请勿重复刷新，保留当前设置。")
+        }
+        if fresh.partner.chatGPT == .blocked {
+            return Notice(.warning, "已请求重新载入，ChatGPT 仍标为不可用。请勿重复刷新，系统尚未提供接入。")
+        }
+        if original.partner.selection == .chatGPT {
+            guard fresh.partner.selection == .chatGPT, fresh.partner.chatGPT == .notBlocked else {
+                return Notice(.warning, "刷新后无法确认 ChatGPT 的选择和可用性。未更改偏好，请直接核对系统入口。")
+            }
+            if original.partner.chatGPT == .blocked {
+                return Notice(.info, "ChatGPT 不可用标记已消失。请重新打开 Siri 设置，完成系统设置后再到备忘录核对 Compose。尚未验证接入。")
+            }
+        }
+        return verified(after: .reloadSession, snapshot: fresh)
+    }
+
     func verified(after action: Change, snapshot: Snapshot) -> Notice {
         guard kind == .info else { return self }
         switch action {
@@ -354,6 +395,34 @@ struct Snapshot: Equatable {
     var partner = Partner()
     var sessionRegion = SessionRegion.unknown
     var sessionMismatch: Bool { eligibility.policy == .other && sessionRegion == .mainland }
+    func reloadReason(_ observed: Observation, _ composer: ComposeProvider) -> SessionReason? {
+        #if !SESSION_TRIAL
+        guard regionAssetsOK && locationAssetsOK else { return nil }
+        #endif
+        guard supported, machineCaution == nil, !partner.restricted, !partner.access.stop,
+              !eligibility.denied, !eligibility.language.needsReview, composer != .writeWithSiri,
+              protection == .standard || protection == .limited else { return nil }
+        if sessionMismatch && regionOutsideMainland && eligibility.readable && readiness == .ready &&
+            ((observed == .qwen && composer != .chatGPT) || (observed == .enabled && composer == .qwen)) {
+            return .cachedRegion
+        }
+        guard composer == .qwen, partner.selection == .chatGPT,
+              readiness == .ready || readiness == .ineligible else { return nil }
+        // App-only Foundation Models availability does not identify the Siri
+        // provider. This is a one-shot restart, never a retry of a denied write.
+        if observed == .qwen, region == .mainland, protection == .standard,
+           eligibility.policy == .mainland, eligibility.language == .matched,
+           partner.enabled == true, partner.chatGPT == .blocked, partner.qwen == .notBlocked,
+           partner.backup == .none, !owned, !installed, !startupFiles {
+            return .blockedSelection
+        }
+        if regionOutsideMainland, eligibility.readable, eligibility.policy == .other,
+           partner.chatGPT == .notBlocked, partner.enabled != nil, partner.backup != .invalid,
+           observed == .enabled || observed == .qwen {
+            return .changedProvider
+        }
+        return nil
+    }
     var regionOutsideMainland: Bool { region == .us || region == .other }
     var providerHint: String {
         if sessionMismatch && !regionOutsideMainland {
@@ -397,9 +466,7 @@ struct Snapshot: Equatable {
         }
         guard !partner.restricted else { return false }
         if action == .reloadSession {
-            guard sessionMismatch, regionOutsideMainland, eligibility.readable, !eligibility.denied, readiness == .ready,
-                  protection == .standard || protection == .limited, caution == nil else { return false }
-            return (observed == .qwen && composer != .chatGPT) || (observed == .enabled && composer == .qwen)
+            return reloadReason(observed, composer) != nil
         }
         guard !sessionMismatch, composer != .chatGPT, partner.backup == .none,
               partner.chatGPTUnavailable != false else { return false }
@@ -415,6 +482,10 @@ struct Snapshot: Equatable {
         if !regionAssetsOK || !locationAssetsOK {
             return "应用组件校验失败。请重新获取完整安装包。完好的组件仍可单独还原。"
         }
+        return machineCaution
+    }
+
+    var machineCaution: String? {
         if inventoryUnknown { return "部分安装记录无法核实。请先核对本机文件，不要重复安装。" }
         if conflict { return "检测到其他工具的组件。请用原工具检查或还原，Harvey 不会接管。" }
         if owned && !completeInstall { return "安装不完整。请在「还原」中检查并清理本版残留。" }
@@ -453,6 +524,9 @@ struct Snapshot: Equatable {
     func next(_ check: Acceptance) -> String {
         guard supported else { return "需要 macOS 27.3 或更高版本。" }
         if check.composer == .writeWithSiri { return check.composer.hint }
+        if let reason = reloadReason(check.observed, check.composer) {
+            return reason.detail
+        }
         switch review(check) {
         case .restrictions:
             let remedy = partner.access.managed ? "请联系设备管理员核对策略。" : "请在「屏幕时间 → 内容与隐私 → 智能与 Siri」核对这两项。"

@@ -45,9 +45,11 @@ enum Hardware {
         var s = updatingProvider(Snapshot())
         s.protection = Protection(protectionText())
         inventory(&s)
+        #if !SESSION_TRIAL
         let bundle = Bundle.main.bundleURL
         s.regionAssetsOK = (try? Components.verify(bundle, scope: .region)) != nil
         s.locationAssetsOK = (try? Components.verify(bundle, scope: .location)) != nil
+        #endif
         return s
     }
 
