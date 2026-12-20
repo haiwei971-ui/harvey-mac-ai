@@ -2,6 +2,42 @@ import XCTest
 import AppKit
 
 final class LabUITests: XCTestCase {
+    @MainActor func testStaleSession() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--cache-mismatch"]
+        app.launch()
+        let picker = app.popUpButtons["observation"].firstMatch
+        XCTAssertTrue(picker.waitForExistence(timeout: 10))
+        let reload = app.buttons["change-刷新当前用户的智能服务"].firstMatch
+        XCTAssertFalse(reload.exists)
+        picker.click()
+        app.menuItems["只有千问"].firstMatch.click()
+        XCTAssertTrue(reload.waitForExistence(timeout: 4))
+        XCTAssertFalse(app.buttons["change-安装国行区码组件"].exists)
+        reload.click()
+        let approve = app.buttons["authorize"].firstMatch
+        XCTAssertTrue(approve.waitForExistence(timeout: 4))
+        XCTAssertFalse(approve.isEnabled)
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(approve.waitForNonExistence(timeout: 4))
+        reload.click()
+        XCTAssertTrue(approve.waitForExistence(timeout: 4))
+        app.checkBoxes["consent"].firstMatch.click()
+        XCTAssertTrue(approve.isEnabled)
+        approve.click()
+        let result = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "缓存仍指向大陆。请勿", "缓存仍指向大陆。请勿")).firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout: 6))
+        XCTAssertFalse(app.staticTexts["native-pass"].exists)
+        picker.click()
+        app.menuItems["只有千问"].firstMatch.click()
+        XCTAssertTrue(app.popUpButtons["composer"].waitForExistence(timeout: 4))
+        XCTAssertFalse(reload.exists)
+        app.typeKey("q", modifierFlags: .command)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 5))
+        print("PASS stale user session requires confirmation, cannot repeat or verify ChatGPT")
+    }
+
     @MainActor func testMainlandReadOnly() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -20,6 +56,7 @@ final class LabUITests: XCTestCase {
         XCTAssertTrue(next.exists)
         XCTAssertTrue((next.label + String(describing: next.value ?? "")).contains("SIP"))
         XCTAssertFalse(app.buttons["change-安装国行区码组件"].exists)
+        XCTAssertFalse(app.buttons["change-刷新当前用户的智能服务"].exists)
         XCTAssertFalse(app.buttons["authorize"].exists)
         let sample = app.buttons["copy-sample"].firstMatch
         XCTAssertTrue(sample.waitForExistence(timeout: 3))

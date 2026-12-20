@@ -16,14 +16,23 @@ enum Hardware {
             snapshot.readiness = .ineligible
             snapshot.protection = .standard
             snapshot.eligibility.readable = true
+            snapshot.eligibility.policy = .mainland
+            snapshot.sessionRegion = .mainland
+        }
+        if CommandLine.arguments.contains("--cache-mismatch") {
+            snapshot.protection = .standard
+            snapshot.eligibility.readable = true
+            snapshot.eligibility.policy = .other
+            snapshot.sessionRegion = .mainland
         }
         return snapshot
     }
 }
 
 enum Components {
-    static func run(_ change: Change, checked: Snapshot, observed: Observation) -> Notice {
+    static func run(_ change: Change, checked: Snapshot, observed: Observation, composer: ComposeProvider) -> Notice {
         precondition(Bundle.main.bundleIdentifier == "org.example.dragfixture")
+        if change == .reloadSession { return Notice(.info, "模拟刷新") }
         Thread.sleep(forTimeInterval: 5)
         return Notice(.cancelled, "模拟授权已取消")
     }

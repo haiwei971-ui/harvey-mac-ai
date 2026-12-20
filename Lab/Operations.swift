@@ -47,15 +47,16 @@ enum Components {
         }
     }
 
-    static func run(_ change: Change, checked: Snapshot, observed: Observation) -> Notice {
+    static func run(_ change: Change, checked: Snapshot, observed: Observation, composer: ComposeProvider) -> Notice {
         #if LAB_TEST
         fatalError("No system operations from the test harness")
         #else
         let current = Hardware.read()
-        guard current == checked, current.allows(change, observed: observed) else {
+        guard current == checked, current.allows(change, observed: observed, composer: composer) else {
             return Notice(.warning, "系统或组件状态已改变，本次未执行。请核对新结果。")
         }
         switch change {
+        case .reloadSession: return reloadUserService()
         case .install: return regionResult(BuiltInRegionSpoofRunner.run(.install), change)
         case .refresh: return regionResult(BuiltInRegionSpoofRunner.run(.refresh), change)
         case .remove: return regionResult(BuiltInRegionSpoofRunner.run(.uninstall), change)
@@ -65,6 +66,32 @@ enum Components {
         }
         #endif
     }
+
+    #if !LAB_TEST
+    // Ask launchd to reload one user agent. Never retry, elevate, edit
+    // preferences or fall back to signalling processes by name.
+    private static func reloadUserService() -> Notice {
+        let uid = getuid()
+        let rejected = Notice(.failure, "系统未接受本次用户服务刷新。请保留现有配置，勿重复尝试或提升权限。")
+        guard uid != 0, uid == geteuid() else { return rejected }
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+        task.arguments = ["kickstart", "-k", "gui/\(uid)/com.apple.generativeexperiencesd"]
+        task.environment = ["PATH": "/usr/bin:/bin"]
+        task.standardInput = FileHandle.nullDevice
+        task.standardOutput = FileHandle.nullDevice
+        task.standardError = FileHandle.nullDevice
+        let finished = DispatchSemaphore(value: 0)
+        task.terminationHandler = { _ in finished.signal() }
+        do { try task.run() } catch { return rejected }
+        guard finished.wait(timeout: .now() + 8) == .success else {
+            if task.isRunning { task.terminate() }
+            return Notice(.warning, "等待刷新超时。结果未知，请稍后重新检测，不要重复执行。")
+        }
+        guard task.terminationReason == .exit, task.terminationStatus == 0 else { return rejected }
+        return Notice(.info, "已提交用户服务刷新请求。")
+    }
+    #endif
 
     // Keep raw helper and OS diagnostics out of the UI, pasteboard and support reports.
     static func regionResult(_ result: RegionSpoofOutcome, _ action: Change) -> Notice {

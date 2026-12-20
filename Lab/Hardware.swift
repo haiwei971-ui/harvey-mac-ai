@@ -13,6 +13,11 @@ enum Hardware {
         var s = Snapshot()
         s.region = Region(readRegion())
         s.protection = Protection(protectionText())
+        // Only this single current-user preference. No account or location database.
+        let cached = CFPreferencesCopyValue("com.apple.gms.availability.pendingOrOptedInRegion" as CFString,
+                                            "com.apple.gms.availability" as CFString,
+                                            kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+        s.sessionRegion = SessionRegion(cached as? String)
         switch SystemLanguageModel.default.availability {
         case .available: s.readiness = .ready
         case .unavailable(.appleIntelligenceNotEnabled): s.readiness = .off

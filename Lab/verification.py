@@ -11,7 +11,7 @@ def verify(app):
     c = app / "Contents"
     info = plistlib.loads((c / "Info.plist").read_bytes())
     if info["CFBundleIdentifier"] != "io.github.haiwei971-ui.harvey-siri-lab" or \
-            info["CFBundleShortVersionString"] != "0.2.0" or info["CFBundleVersion"] != "10" or \
+            info["CFBundleShortVersionString"] != "0.2.0" or info["CFBundleVersion"] != "11" or \
             info["LSMinimumSystemVersion"] != "27.3":
         raise ValueError("Wrong product, version or platform")
     for key in ("HarveySiriLab", "HarveyLab.icns"):
@@ -25,7 +25,8 @@ def verify(app):
         raise ValueError("Unexpected bundled action or service")
     executable = (c / "MacOS/HarveySiriLab").read_bytes()
     for marker in (b"AskHarveyGPT", b"WriteWithHarveyGPT", b"harveyWrite:userData:error:",
-                   b"api.openai.com", b"/usr/bin/shortcuts", b"GPTWorkspace"):
+                   b"api.openai.com", b"/usr/bin/shortcuts", b"GPTWorkspace",
+                   b"MacQwenBridgeHelper", b"prod-yabuli.qianwen.com"):
         if marker in executable:
             raise ValueError("Non-system integration found in the executable")
     print("PASS no alternate GPT client, App Intents or Services in package")
@@ -34,7 +35,7 @@ def verify(app):
         raise ValueError("Invalid icon")
     for p in app.rglob("*"):
         if p.is_symlink() or p.suffix in (".key", ".pem", ".p12", ".swift") or p.name in (
-                ".env", ".git", "DesktopFixture", "LabTests", "HarveyMacAI"):
+                ".env", ".git", "DesktopFixture", "LabTests", "HarveyMacAI", "MacQwenBridgeHelper"):
             raise ValueError("Unexpected package entry " + p.name)
     if json.loads((c / "Resources/upstream.json").read_text()) != MANIFEST:
         raise ValueError("Unexpected third-party inputs")

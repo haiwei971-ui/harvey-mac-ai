@@ -5,6 +5,91 @@ import AppKit
 /// build is a fatal error. It never launches or tests an installed extension.
 @main
 struct Checks {
+    @MainActor static func checkSessionReload(_ domestic: Snapshot) throws {
+        func eligibility(_ regional: Int?, _ model: Int?, labels: Any? = nil,
+                         blocked: Bool = false, core: Int = 4) throws -> Eligibility {
+            var data: [String: Any] = ["OS_ELIGIBILITY_DOMAIN_GREYMATTER": ["os_eligibility_answer_t": core]]
+            if let regional { data["OS_ELIGIBILITY_DOMAIN_BEMBIDION"] = ["os_eligibility_answer_t": regional] }
+            if let labels { data["OS_ELIGIBILITY_DOMAIN_AI_LABELING"] = ["os_eligibility_answer_t": labels] }
+            if let model {
+                data["OS_ELIGIBILITY_DOMAIN_FOUNDATION_MODELS"] = [
+                    "os_eligibility_answer_t": model,
+                    "status": ["OS_ELIGIBILITY_INPUT_DEVICE_REGION_CODE": blocked ? 2 : 3]
+                ] as [String: Any]
+            }
+            return Eligibility(try PropertyListSerialization.data(fromPropertyList: data, format: .binary, options: 0))
+        }
+        let mainland = try eligibility(4, 2)
+        let byLabel = try eligibility(2, 4, labels: 4)
+        let byInput = try eligibility(nil, 2, blocked: true)
+        let clear = try eligibility(2, 4)
+        precondition(clear.policy == .other)
+        precondition([mainland, byLabel, byInput].allSatisfy { $0.policy == .mainland })
+        let unknown = try [eligibility(nil, nil), eligibility(2, nil), eligibility(nil, 4),
+                           eligibility(2, 2), eligibility(2, 4, labels: "bad"), eligibility(2, 4, core: 2)]
+        precondition(unknown.allSatisfy { $0.policy == .unknown })
+        precondition(SessionRegion(" cn\n") == .mainland && SessionRegion("RoW") == .other)
+        precondition(SessionRegion("CN_UNKNOWN") == .unknown && SessionRegion(nil) == .unknown)
+        var s = domestic
+        s.sessionRegion = SessionRegion("CN")
+        s.eligibility = clear
+        precondition(!s.allows(.reloadSession, observed: .qwen)) // deviceNotEligible
+        s.readiness = .ready
+        let stale = s
+        var count = 0
+        for data in unknown + [mainland, byLabel, byInput, clear] {
+            for cache in [SessionRegion.mainland, .unknown, .other] {
+                s.eligibility = data
+                s.sessionRegion = cache
+                for observation in Observation.allCases {
+                    for composer in ComposeProvider.allCases {
+                        let qwenUI = (observation == .qwen && composer != .chatGPT) ||
+                            (observation == .enabled && composer == .qwen)
+                        let expected = data == clear && cache == .mainland && qwenUI
+                        precondition(s.allows(.reloadSession, observed: observation, composer: composer) == expected)
+                        count += 1
+                    }
+                }
+            }
+        }
+        precondition(count == 900)
+        s = stale
+        s.protection = .limited
+        precondition(!s.offersExperiment(.qwen))
+        s.owned = true
+        s.installed = true
+        s.startupFiles = true
+        s.locationStore = true
+        s.region = .us
+        precondition(!s.offersExperiment(.qwen) && s.allows(.remove, observed: .qwen) && s.allows(.restore, observed: .qwen))
+        s.conflict = true
+        precondition(!s.allows(.reloadSession, observed: .qwen))
+        s = stale
+        s.version.minorVersion = 2
+        precondition(!s.allows(.reloadSession, observed: .qwen))
+        let model = LabModel()
+        model.state = stale
+        model.evidence.observed = .qwen
+        model.propose(.reloadSession)
+        let original = model.proposal!
+        model.confirm(original, consented: false)
+        precondition(!model.busy && !model.reloadRequested)
+        model.evidence.composer = .chatGPT
+        model.confirm(original, consented: true)
+        precondition(!model.busy && !model.reloadRequested && model.proposal == nil)
+        model.evidence.composer = .qwen
+        model.propose(.reloadSession)
+        model.state?.sessionRegion = .other
+        model.confirm(model.proposal!, consented: true)
+        precondition(!model.busy && !model.reloadRequested && model.proposal == nil)
+        let notice = Notice(.info, "")
+        precondition(notice.verified(after: .reloadSession, snapshot: stale).kind == .warning)
+        precondition(notice.verified(after: .reloadSession, snapshot: model.state!).text.contains("尚未验证"))
+        let report = stale.report(model.evidence)
+        precondition(report.contains("缓存仍指向大陆") && !report.contains("手动通过") && !report.contains("BEMBIDION"))
+        print("PASS 900 policy/cache/UI cases, recovery and stale session consent")
+    }
+
     @MainActor static func main() throws {
         let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         try Components.verify(root)
@@ -63,6 +148,7 @@ struct Checks {
         domestic.protection = regular
         domestic.readiness = .ineligible
         domestic.eligibility.readable = true
+        try checkSessionReload(domestic)
         let demo = LabModel()
         demo.state = domestic
         demo.evidence.observed = .qwen

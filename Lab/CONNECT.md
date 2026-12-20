@@ -13,6 +13,23 @@
 
 ## 只有千问时
 
+### 与 MacOverseas 1.3.1 的区别
+
+[原帖](https://x.com/xiaoyuboi/status/2134155808917365029) 提到两种功能。[上游代码](https://github.com/yushu-ing/MacOverseas/blob/v1.3.1/Sources/CompanionCore.swift#L3515-L3559) 在千问桥接运行时也会检查千问开关，并将其计入「ChatGPT 扩展」的步骤。Harvey 不接入该桥接，不以第三方工具的卡片、网络探测或模型自述作为通过依据。
+
+Build 11 参照[上游地区判断](https://github.com/yushu-ing/MacOverseas/blob/v1.3.1/Sources/CompanionCore.swift#L371-L409)，独立实现了更严格的判断。系统资格文件和用户缓存都属于未公开的实现细节，可能过时。不会读取账单国家、账户、定位数据库或备忘录。
+
+| 观察 | 处理 |
+| --- | --- |
+| 系统仍有大陆策略信号，或仅有设备端模型不可用的报告 | 不提供用户服务刷新。无须重复校对或向千问发送文字 |
+| 系统报告非大陆策略特征，用户缓存仍指向大陆，应用可使用设备端模型 | Siri 只有千问，或 Siri 已开启 ChatGPT 而创作仍显示千问时，可单独确认刷新用户服务。现有保护检查仍适用 |
+| 资格与缓存冲突，但数据不足或服务未就绪 | 暂停新的系统实验。保留已有还原操作 |
+| 设置页只有千问，创作已显示 ChatGPT | 不修改配置，重新核对系统提供方 |
+
+刷新会重启当前用户的生成服务，可能中断进行中的请求。请先保存工作。每次打开程序最多尝试一次，不需要管理员权限。系统可能拒绝请求，即使执行成功也不能证明出现了 ChatGPT。仍需重新打开系统设置和备忘录核对实际结果。
+
+### Apple 的可用性条件
+
 - Apple 将[中国大陆购买的 Mac](https://support.apple.com/zh-cn/guide/mac-help/iph0193a9d54/mac)列为千问适用情形之一。[中国大陆的 Apple 智能](https://support.apple.com/zh-cn/127035) 支持英语和简体中文。使用英语不能证明系统已经切换提供方。
 - 在「屏幕时间 → 内容与隐私 → 智能与 Siri」核对[写作工具和智能扩展限制](https://support.apple.com/zh-hans/guide/mac-help/mchl1885610b/mac)。受管理设备还可能有[外部智能使用限制](https://support.apple.com/guide/deployment/depedd7d23ef/web)。这些设置允许使用时，仍需系统本身提供 ChatGPT。
 - Apple 的[写作工具](https://developer.apple.com/documentation/appkit/writing-tools)使用系统提供的模型。[App Intents](https://developer.apple.com/documentation/AppIntents/bringing-custom-actions-and-content-to-siri) 可以向 Siri 提供应用动作。未找到可用这两个公开接口把系统千问切换成 ChatGPT 的方法。

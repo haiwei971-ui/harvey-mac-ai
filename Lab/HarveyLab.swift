@@ -6,6 +6,7 @@ struct Proposal: Identifiable {
     let change: Change
     let snapshot: Snapshot
     let observed: Observation
+    let composer: ComposeProvider
     var expires: ContinuousClock.Instant = .now.advanced(by: .seconds(120))
 }
 
@@ -18,6 +19,7 @@ final class LabModel: ObservableObject {
     @Published var proposal: Proposal?
     @Published private(set) var scanning = false
     @Published private(set) var working: Change?
+    @Published private(set) var reloadRequested = false
     @Published var notice: Notice?
     @Published var closeRequested = false
     enum CopiedItem { case report, sample }
@@ -39,8 +41,9 @@ final class LabModel: ObservableObject {
     }
 
     func propose(_ action: Change) {
-        guard let state, !busy, proposal == nil, state.allows(action, observed: evidence.observed) else { return }
-        proposal = Proposal(change: action, snapshot: state, observed: evidence.observed)
+        guard let state, !busy, proposal == nil, action != .reloadSession || !reloadRequested,
+              state.allows(action, observed: evidence.observed, composer: evidence.composer) else { return }
+        proposal = Proposal(change: action, snapshot: state, observed: evidence.observed, composer: evidence.composer)
     }
 
     func expire(_ item: Proposal) {
@@ -52,7 +55,12 @@ final class LabModel: ObservableObject {
     func confirm(_ decision: Proposal, consented: Bool) {
         guard consented, !busy, let active = proposal, active.id == decision.id else { return }
         guard active.expires > .now, active.snapshot == state, active.observed == evidence.observed,
-              active.snapshot.allows(active.change, observed: active.observed) else { expire(active); return }
+              active.composer == evidence.composer,
+              active.snapshot.allows(active.change, observed: active.observed, composer: active.composer) else {
+            expire(active)
+            return
+        }
+        if active.change == .reloadSession { reloadRequested = true }
         proposal = nil
         working = active.change
         copied = nil
@@ -60,7 +68,7 @@ final class LabModel: ObservableObject {
         evidence = Acceptance()
         Task {
             let response = await Task.detached(priority: .userInitiated) {
-                Components.run(active.change, checked: active.snapshot, observed: active.observed)
+                Components.run(active.change, checked: active.snapshot, observed: active.observed, composer: active.composer)
             }.value
             let updated = await Task.detached { Hardware.read() }.value
             writingSupport = Hardware.writingSupport()

@@ -5,19 +5,20 @@ private struct ConsentView: View {
     @ObservedObject var model: LabModel
     let item: Proposal
     @State private var consent = false
+    private var sessionOnly: Bool { item.change == .reloadSession }
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Label(item.change.rawValue, systemImage: "exclamationmark.triangle.fill")
                 .symbolRenderingMode(.multicolor).font(.title2.bold())
             Text(item.change.impact).fixedSize(horizontal: false, vertical: true)
-            Text("仅本次有效。系统组件来自 MacOverseas 和 enableMacosAI。若需要密码，请仅在 macOS 系统授权窗口中输入。")
+            Text(sessionOnly ? "仅本次有效。无需密码，不更改系统资格、区码或定位，也不会自动重试。" : "仅本次有效。系统组件来自 MacOverseas 和 enableMacosAI。若需要密码，请仅在 macOS 系统授权窗口中输入。")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            Toggle("已了解影响，已做好备份，仅确认此项", isOn: $consent)
+            Toggle(sessionOnly ? "已保存工作，同意中断当前智能任务" : "已了解影响，已做好备份，仅确认此项", isOn: $consent)
                 .accessibilityIdentifier("consent")
             HStack {
                 Spacer()
                 Button("取消") { model.proposal = nil }.keyboardShortcut(.cancelAction)
-                Button("继续并请求授权", role: .destructive) {
+                Button(sessionOnly ? "仅刷新本次" : "继续并请求授权", role: .destructive) {
                     model.confirm(item, consented: consent)
                 }.disabled(!consent).accessibilityIdentifier("authorize")
             }
@@ -74,6 +75,8 @@ struct LabView: View {
                             Button("继续等待") { model.closeRequested = false }
                             Button("仍然退出", role: .destructive, action: quitAnyway)
                         }
+                    } else if action == .reloadSession {
+                        Text("正在等待当前用户的智能服务响应。无需输入密码。")
                     } else {
                         Text("请查看 macOS 的授权提示。可在授权窗口取消，已开始写入时请等待完成。")
                     }
@@ -93,13 +96,14 @@ struct LabView: View {
                     VStack(alignment: .leading, spacing: 14) {
                         if check.observed != .enabled { summary(s) }
                         settings(s)
-                        if check.observed == .enabled {
-                            verify
-                            summary(s)
+                        if check.observed == .enabled { verify }
+                        if s.allows(.reloadSession, observed: check.observed, composer: check.composer) {
+                            sessionReload(s)
                         }
+                        if check.observed == .enabled { summary(s) }
                         else if check.observed != .unchecked {
                             if s.supported { writingTools }
-                            if check.observed.missingChatGPT && s.offersExperiment(check.observed) { experiments(s) }
+                            if check.observed.missingChatGPT && s.offersExperiment(check.observed, composer: check.composer) { experiments(s) }
                         }
                         if s.owned || s.locationStore { recovery(s) }
                     }.padding(.horizontal, 22).padding(.vertical, 16)
@@ -143,6 +147,7 @@ struct LabView: View {
                     GridRow { Text("本机组件"); Text(s.ownershipLabel) }
                     GridRow { Text("包内校验"); Text("区码 \(s.regionAssetsOK ? "通过" : "异常") · 定位 \(s.locationAssetsOK ? "通过" : "异常")") }
                     GridRow { Text("系统资格线索"); Text(s.eligibility.hint) }
+                    GridRow { Text("扩展地区线索"); Text(s.providerHint).fixedSize(horizontal: false, vertical: true) }
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
             } label: {
                 Text("检测详情").font(.callout.weight(.medium))
@@ -226,6 +231,20 @@ struct LabView: View {
         }
     }
 
+    private func sessionReload(_ state: Snapshot) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Label("用户缓存仍指向大陆", systemImage: "arrow.clockwise.circle")
+                .font(.headline)
+            if model.reloadRequested {
+                Text("本次运行已尝试刷新。请在 Siri 设置和备忘录中重新查看提供方，无需重复操作。")
+            } else {
+                Text("可让当前用户的智能服务重新读取系统配置。正在进行的写作或 Siri 请求可能中断。刷新无法指定 ChatGPT。")
+                    .fixedSize(horizontal: false, vertical: true)
+                option(.reloadSession, state)
+            }
+        }.card()
+    }
+
     private func experiments(_ state: Snapshot) -> some View {
         VStack(alignment: .leading, spacing: 11) {
             HStack {
@@ -277,7 +296,7 @@ struct LabView: View {
 
     private func option(_ action: Change, _ s: Snapshot) -> some View {
         Button(action.rawValue + "…") { model.propose(action) }
-            .disabled(!s.allows(action, observed: check.observed))
+            .disabled(!s.allows(action, observed: check.observed, composer: check.composer))
             .accessibilityIdentifier("change-" + action.rawValue)
     }
 }

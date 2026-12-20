@@ -43,11 +43,12 @@ if [[ "${GITHUB_ACTIONS:-}" = true && "${RUNNER_ENVIRONMENT:-}" = github-hosted 
   "$work/check" "$work/fixture.app" --window | tee "$work/check.log"
   grep -q '^PASS mainland 27.3 no writes' "$work/check.log"
   grep -q '^PASS 120 native cases' "$work/check.log"
+  grep -q '^PASS 900 policy/cache/UI cases' "$work/check.log"
   grep -q '^PASS read-only host window' "$work/check.log"
 fi
 mkdir -p dist
 python3 Lab/verification.py "$app"
-archive="HarveySiriLab-0.2.0-beta.3-build.10-arm64.zip"
+archive="HarveySiriLab-0.2.0-beta.3-build.11-arm64.zip"
 ditto -c -k --keepParent "$app" "$work/$archive"
 ditto -x -k "$work/$archive" "$work/out"
 copy="$work/out/Harvey Siri Lab.app"

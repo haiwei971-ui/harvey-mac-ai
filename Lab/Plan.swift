@@ -2,7 +2,7 @@ import Foundation
 
 enum Edition {
     static let display = "0.2.0 Beta 3"
-    static let build = "10"
+    static let build = "11"
 }
 
 enum NoticeKind { case info, warning, failure, cancelled }
@@ -100,12 +100,32 @@ enum ComposeProvider: String, CaseIterable {
     }
 }
 
-/// Only use negative hints. These undocumented inputs can disappear on update.
-/// A positive GREYMATTER answer alone says nothing about the ChatGPT extension.
+// These values are hints, never evidence of the identity of the system provider.
+enum RegionalPolicy: String {
+    case mainland = "存在大陆策略信号"
+    case other = "符合非大陆策略特征"
+    case unknown = "无法判断地区策略"
+}
+
+enum SessionRegion: String {
+    case mainland = "大陆", other = "其他地区", unknown = "未知"
+
+    init(_ raw: String?) {
+        switch raw?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() {
+        case "CN", "CH", "CHINA", "CN_MAINLAND", "MAINLAND_CHINA", "MAINLANDCHINA": self = .mainland
+        case "ROW": self = .other
+        default: self = .unknown
+        }
+    }
+}
+
+/// These undocumented inputs can disappear on update. A GREYMATTER answer
+/// alone says nothing about the ChatGPT extension.
 struct Eligibility: Equatable {
     var readable = false
     var externalBoot = false
     var denied = false
+    var policy = RegionalPolicy.unknown
     var hint: String {
         if externalBoot { return "提示外置启动限制" }
         if denied { return "提示资格受限" }
@@ -122,6 +142,26 @@ struct Eligibility: Equatable {
         externalBoot = status.contains {
             ($0.key == "EXTERNAL_BOOT_DRIVE" || $0.key == "OS_ELIGIBILITY_INPUT_EXTERNAL_BOOT_DRIVE") &&
             ($0.value as? Int) == 2
+        }
+        func domain(_ suffix: String) -> [String: Any]? {
+            plist["OS_ELIGIBILITY_DOMAIN_" + suffix] as? [String: Any]
+        }
+        func result(_ suffix: String) -> Int? {
+            domain(suffix)?["os_eligibility_answer_t"] as? Int
+        }
+        let regional = result("BEMBIDION")
+        let labels = result("AI_LABELING")
+        let models = result("FOUNDATION_MODELS")
+        let inputs = domain("FOUNDATION_MODELS")?["status"] as? [String: Any]
+        let blockedRegion = ["DEVICE_REGION_CODE", "COUNTRY_BILLING", "COUNTRY_LOCATION"].contains {
+            inputs?["OS_ELIGIBILITY_INPUT_" + $0] as? Int == 2
+        }
+        if regional == 4 || labels == 4 || (models == 2 && blockedRegion) {
+            policy = .mainland
+        } else if answer == 4, regional == 2, models == 4,
+                  plist["OS_ELIGIBILITY_DOMAIN_AI_LABELING"] == nil || labels == 2 {
+            // Missing data alone must never be interpreted as a policy transition.
+            policy = .other
         }
     }
 }
@@ -176,6 +216,11 @@ extension Notice {
     func verified(after action: Change, snapshot: Snapshot) -> Notice {
         guard kind == .info else { return self }
         switch action {
+        case .reloadSession:
+            if snapshot.sessionRegion == .mainland {
+                return Notice(.warning, "已请求刷新，但缓存仍指向大陆。请勿连续刷新。保存工作后可手动重启，再核对两个系统入口。")
+            }
+            return Notice(.info, "已请求刷新。请重新打开 Siri 设置和备忘录的创作面板，分别核对提供方。尚未验证 ChatGPT。")
         case .remove where snapshot.owned || snapshot.installed || snapshot.startupFiles || snapshot.inventoryUnknown || snapshot.conflict:
             return Notice(.failure, "未能确认卸载完整。请保留本版安装包，先复查系统文件。")
         case .install where !snapshot.completeInstall || snapshot.inventoryUnknown:
@@ -188,6 +233,7 @@ extension Notice {
 }
 
 enum Change: String, Identifiable, CaseIterable {
+    case reloadSession = "刷新当前用户的智能服务"
     case install = "安装国行区码组件"
     case refresh = "刷新 Apple 智能资格"
     case locate = "应用美国定位与国家码"
@@ -198,6 +244,8 @@ enum Change: String, Identifiable, CaseIterable {
     var rollback: Bool { self == .remove || self == .restore }
     var impact: String {
         switch self {
+        case .reloadSession:
+            return "只重启当前用户的 Apple 智能生成服务。正在进行的 Siri 请求或写作任务可能中断，请先保存工作。系统将自行决定可用的扩展，刷新不能更改地区资格。"
         case .install:
             return "安装第三方 RegionSpoof.kext 及开机加载项，尝试让系统读取 LL/A。涉及内核权限，可能影响启动、安全性及 iPhone / iPad 应用。请先完整备份。批准和重启需手动完成。"
         case .refresh:
@@ -227,6 +275,12 @@ struct Snapshot: Equatable {
     var protection = Protection.unknown
     var readiness = Readiness.unknown
     var eligibility = Eligibility()
+    var sessionRegion = SessionRegion.unknown
+    var sessionMismatch: Bool { eligibility.policy == .other && sessionRegion == .mainland }
+    var providerHint: String {
+        if sessionMismatch { return "地区策略与用户缓存不一致，缓存仍指向大陆" }
+        return eligibility.policy.rawValue + " · 用户缓存 " + sessionRegion.rawValue
+    }
     var owned = false
     var installed = false
     var conflict = false
@@ -246,11 +300,17 @@ struct Snapshot: Equatable {
     var supported: Bool { version.majorVersion > 27 || (version.majorVersion == 27 && version.minorVersion >= 3) }
     var versionText: String { "\(version.majorVersion).\(version.minorVersion).\(version.patchVersion)" }
 
-    func allows(_ action: Change, observed: Observation) -> Bool {
+    func allows(_ action: Change, observed: Observation, composer: ComposeProvider = .unchecked) -> Bool {
         guard supported else { return false }
         // A damaged component cannot strand recovery of the other component.
         if action == .restore { return locationStore && locationAssetsOK }
         if action == .remove { return owned && regionAssetsOK }
+        if action == .reloadSession {
+            guard sessionMismatch, eligibility.readable, !eligibility.denied, readiness == .ready,
+                  protection == .standard || protection == .limited, caution == nil else { return false }
+            return (observed == .qwen && composer != .chatGPT) || (observed == .enabled && composer == .qwen)
+        }
+        guard !sessionMismatch, composer != .chatGPT else { return false }
         guard !eligibility.externalBoot, !conflict, !inventoryUnknown, regionAssetsOK,
               readiness != .off, readiness != .pending, protection == .limited,
               observed == .absent || observed == .qwen else { return false }
@@ -270,8 +330,8 @@ struct Snapshot: Equatable {
         return nil
     }
 
-    func offersExperiment(_ observed: Observation) -> Bool {
-        [Change.install, .refresh, .locate].contains { allows($0, observed: observed) }
+    func offersExperiment(_ observed: Observation, composer: ComposeProvider = .unchecked) -> Bool {
+        [Change.install, .refresh, .locate].contains { allows($0, observed: observed, composer: composer) }
     }
 
     func next(_ check: Acceptance) -> String {
@@ -289,6 +349,15 @@ struct Snapshot: Equatable {
         case .qwen, .absent: break
         }
         if let caution { return caution }
+        if check.composer == .chatGPT {
+            return "两个系统入口显示不一致。请重新打开 Siri 设置核对扩展，本次不更改系统配置。"
+        }
+        if sessionMismatch {
+            return "系统地区资格与用户缓存的线索不一致。请先核对系统扩展，暂停新的区码和定位操作。"
+        }
+        if eligibility.policy == .mainland && protection == .standard && check.observed == .qwen {
+            return "SIP 已开启。系统地区策略与当前千问入口一致。刷新缓存不能切换提供方，无需重复校对或启用千问。"
+        }
         if readiness == .off { return "系统模型接口报告未启用。请核对系统设置中的 Apple 智能状态，再重新检测。" }
         if readiness == .pending { return "模型尚未就绪，请保持联网和供电，待下载完成再检测。" }
         if owned && region == .mainland {
@@ -309,6 +378,7 @@ struct Snapshot: Equatable {
         ["Harvey Siri Lab \(Edition.display) (\(Edition.build)) · macOS \(versionText)", "区码 \(region.rawValue) · \(protection.rawValue)",
          "设备端模型接口 · \(readiness.rawValue) (\(readiness.reason))",
          "系统资格线索 · \(eligibility.hint)",
+         "扩展地区线索 · \(providerHint)",
          "写作工具支持 (AppKit) · \(support.rawValue) · 手动校对 \(check.proofread.rawValue)",
          "本机记录 · \(ownershipLabel) · 定位备份目录 \(locationStore ? "存在" : "未确认")",
          "包内校验 · 区码 \(regionAssetsOK ? "通过" : "失败") · 定位 \(locationAssetsOK ? "通过" : "失败")",
