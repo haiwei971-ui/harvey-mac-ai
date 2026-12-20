@@ -1,4 +1,4 @@
-Harvey Siri Lab 0.2.0 Beta 2  ·  Build 8
+Harvey Siri Lab 0.2.0 Beta 3  ·  Build 9
 Apple 芯片  ·  macOS 27.3 及以上  ·  仅供小范围测试
 
 首次运行

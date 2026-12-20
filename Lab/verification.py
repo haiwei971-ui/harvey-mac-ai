@@ -11,12 +11,33 @@ def verify(app):
     c = app / "Contents"
     info = plistlib.loads((c / "Info.plist").read_bytes())
     if info["CFBundleIdentifier"] != "io.github.haiwei971-ui.harvey-siri-lab" or \
-            info["CFBundleShortVersionString"] != "0.2.0" or info["CFBundleVersion"] != "8" or \
+            info["CFBundleShortVersionString"] != "0.2.0" or info["CFBundleVersion"] != "9" or \
             info["LSMinimumSystemVersion"] != "27.3":
         raise ValueError("Wrong product, version or platform")
     for key in ("HarveySiriLab", "HarveyLab.icns"):
         if key not in info.values():
             raise ValueError("Missing " + key)
+    resources = c / "Resources"
+    services = info.get("NSServices", [])
+    if len(services) != 4 or {s["NSUserData"] for s in services} != {"ask", "draft", "polish", "summary"}:
+        raise ValueError("Incomplete Services menu")
+    for item in services:
+        if (item["NSMessage"] != "harveyWrite" or item["NSPortName"] != info["CFBundleName"]
+                or "public.utf8-plain-text" not in item["NSSendTypes"] or "NSReturnTypes" in item):
+            raise ValueError("Not an input-only text service")
+    if b"harveyWrite:userData:error:" not in (c/"MacOS/HarveySiriLab").read_bytes():
+        raise ValueError("Missing service handler")
+    if b"AskHarveyGPT" not in (resources / "Metadata.appintents/extract.actionsdata").read_bytes():
+        raise ValueError("No compiled Siri action")
+    for language in ("en", "zh-Hans"):
+        folder = resources / (language + ".lproj")
+        labels = plistlib.loads((folder/"ServicesMenu.strings").read_bytes())
+        if set(labels) != {s["NSMenuItem"]["default"] for s in services}:
+            raise ValueError("Incomplete service labels")
+        for table in ("Localizable", "AppShortcuts"):
+            if not plistlib.loads((folder/(table + ".strings")).read_bytes()):
+                raise ValueError("No localized shortcut")
+    print("PASS AskHarveyGPT metadata, four input-only Services and two languages")
     icons = (c / "Resources/HarveyLab.icns").read_bytes()
     if icons[:4] != b"icns" or struct.unpack(">I", icons[4:8])[0] != len(icons):
         raise ValueError("Invalid icon")

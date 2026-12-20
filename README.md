@@ -1,4 +1,4 @@
-# Harvey Siri Lab 0.2.0 Beta 2 · Build 8
+# Harvey Siri Lab 0.2.0 Beta 3 · Build 9
 
 [版本说明与真机验收单](Lab/BETA.md) · [使用说明](Lab/README.md)
 

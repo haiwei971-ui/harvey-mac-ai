@@ -1,12 +1,12 @@
-# Harvey Siri Lab 0.2.0 Beta 2
+# Harvey Siri Lab 0.2.0 Beta 3
 
-**Build 8 · Apple 芯片 · macOS 27.3+ · 小范围测试候选**
+**Build 9 · Apple 芯片 · macOS 27.3+ · 小范围测试候选**
 
 本版面向希望在系统 Siri 中使用 ChatGPT 的国行 Mac 用户。先打开应用做只读检查，再对照「系统设置 → Siri → 扩展」选择实际显示的内容。若系统已允许启用 ChatGPT，直接走系统设置即可。
 
 [使用与还原](README.md) · [随包说明](BetaNotes.txt) · [测试记录](https://github.com/haiwei971-ui/harvey-mac-ai/actions/workflows/siri-lab.yml?query=branch%3Aexperimental%2Fsiri-lab)
 
-## Beta 2 的诊断变化
+## Beta 3 的诊断变化
 
 如果系统只列出 Qwen，即使它显示 Off，也选「只有千问」。无需启用千问或输入密钥。SIP 开启时，Harvey 保持只读检测，隐藏不可执行的新实验。已经安装过的组件仍有独立的还原区。
 

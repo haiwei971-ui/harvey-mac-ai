@@ -168,6 +168,8 @@ struct Checks {
         evidence.observed = .enabled
         evidence.siri = true
         precondition(!evidence.confirmed)
+        precondition(!evidence.canVerifyWriting)
+        evidence.composer = .chatGPT
         evidence.writing = true
         precondition(evidence.confirmed)
         evidence.observed = .qwen
@@ -231,6 +233,7 @@ struct Checks {
                     if delegate.model.state != nil, let window = delegate.window, window.isVisible {
                         precondition(!delegate.model.busy && delegate.model.proposal == nil)
                         precondition(delegate.model.evidence == Acceptance() && NSApp.modalWindow == nil)
+                        do { try await GPTChecks.run(delegate) } catch { fatalError("GPT fixture failed: \(error)") }
                         window.performClose(nil)
                         precondition(!window.isVisible)
                         _ = delegate.applicationShouldHandleReopen(app, hasVisibleWindows: false)

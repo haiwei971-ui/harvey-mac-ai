@@ -53,9 +53,12 @@ struct LabView: View {
                         Text("Siri 与 ChatGPT").font(.title2.bold())
                         Text(Edition.display).font(.caption.weight(.medium)).foregroundStyle(.secondary)
                     }
-                    Text("本机检测 · 扩展列表由你确认").font(.callout).foregroundStyle(.secondary)
+                    Text("系统扩展 · 由你确认").font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
+                Button("提问与写作") { model.workspace.open() }
+                    .buttonStyle(.borderedProminent).disabled(model.working != nil)
+                    .accessibilityIdentifier("gpt-workspace")
                 if model.busy { ProgressView().controlSize(.small) }
                 Button { model.scan() } label: { Label("重新检测", systemImage: "arrow.clockwise") }
                     .keyboardShortcut("r").disabled(model.busy).accessibilityIdentifier("scan")
@@ -159,10 +162,10 @@ struct LabView: View {
             HStack {
                 Text("Siri 扩展").font(.headline)
                 Spacer()
-                Button("打开 Siri 设置") { openSettings() }.buttonStyle(.borderedProminent)
+                Button("打开 Siri 设置") { openSettings() }
             }
             if check.observed == .unchecked {
-                Text("打开「系统设置 → Apple 智能与 Siri」，查看「扩展」（Extension）。")
+                Text("查看「Apple 智能与 Siri → 扩展」。若显示 Set Up Extensions，先打开扩展列表。")
                     .foregroundStyle(.secondary)
             }
             Picker("设置页显示", selection: $model.evidence.observed) {
@@ -183,6 +186,7 @@ struct LabView: View {
                 Text("写作工具").font(.headline)
                 Spacer()
                 Text("AppKit · " + model.writingSupport.rawValue).font(.callout).foregroundStyle(.secondary)
+                nativeButton
             }
             Text(check.proofread.guidance).fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
@@ -198,6 +202,10 @@ struct LabView: View {
             Divider()
             compose
         }.card()
+    }
+
+    private var nativeButton: some View {
+        Button("系统写作面板…") { model.editor.open() }.accessibilityIdentifier("native-editor")
     }
 
     private var compose: some View {
@@ -235,7 +243,7 @@ struct LabView: View {
             Text("唤起 Siri，说「问 ChatGPT，十二加七是多少？」核对答案 19 和来源。")
             Toggle("Siri 显示来自 ChatGPT 的正确回答", isOn: $model.evidence.siri)
             Divider()
-            compose
+            HStack { compose; Spacer(); nativeButton }
             if check.canVerifyWriting {
                 Text("在备忘录中选取「明天下午三点开会」，用系统写作工具中的 ChatGPT 撰写邀请函，核对时间。")
             }

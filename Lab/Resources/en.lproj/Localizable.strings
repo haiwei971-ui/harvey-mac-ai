@@ -1,0 +1,7 @@
+"Ask Harvey GPT" = "Ask Harvey GPT";
+"Question" = "Question";
+"What would you like to ask?" = "What would you like to ask?";
+"Ask ${question}" = "Ask ${question}";
+"Send one question to the destination you connected in Harvey Siri Lab." = "Send one question to the destination you connected in Harvey Siri Lab.";
+"Send this question to the linked Harvey ChatGPT shortcut? Its actions may share text." = "Send this question to the linked Harvey ChatGPT shortcut? Its actions may share text.";
+"Send this question to OpenAI API (gpt-5.4-mini)? API charges may apply." = "Send this question to OpenAI API (gpt-5.4-mini)? API charges may apply.";

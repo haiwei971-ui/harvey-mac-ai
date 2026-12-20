@@ -43,7 +43,7 @@ shutil.copytree("Sources/HarveyCore", work / "Sources/HarveyCore")
 ui = work / "Sources/HarveyMacAI"
 if lab:
     ui.mkdir()
-    for name in ["HarveyLab", "Plan", "LabView", "DesktopFixture"]:
+    for name in ["HarveyLab", "Plan", "LabView", "NativeEditor", "GPTWindow", "GPTClient", "GPTShortcut", "DesktopFixture"]:
         shutil.copyfile(f"Lab/{name}.swift", ui / f"{name}.swift")
     shutil.copyfile("Lab/DesktopTests.swift", mac / "UITests/LabUITests.swift")
 else:
@@ -74,7 +74,7 @@ if lab:
     if manifest.is_file():
         for suite in json.loads(manifest.read_text()):
             for entry in suite.get("attachments", []):
-                for name in ("start", "review", "acceptance", "mainland"):
+                for name in ("start", "review", "acceptance", "mainland", "workspace"):
                     if entry.get("suggestedHumanReadableName", "").startswith("HarveyLab-" + name):
                         source = attachments / Path(entry["exportedFileName"]).name
                         if source.read_bytes().startswith(bytes.fromhex("89504e470d0a1a0a")):
@@ -92,7 +92,7 @@ for marker in ("PASS dragged the main window", "PASS Finder moved a temporary fi
 if lab:
     for marker in ("PASS cancel did not carry consent", "PASS busy close keeps progress visible",
                    "PASS actual close and Command-1 reopen", "PASS mainland read-only diagnosis",
-                   "PASS Compose with Qwen",
+                   "PASS Compose with Qwen", "PASS AppKit editor and unbound GPT workspace",
                    "Executed 3 tests, with 0 failures"):
         if marker not in test.stdout:
             print(test.stdout[-2200:])

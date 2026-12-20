@@ -1,8 +1,8 @@
 import Foundation
 
 enum Edition {
-    static let display = "0.2.0 Beta 2"
-    static let build = "8"
+    static let display = "0.2.0 Beta 3"
+    static let build = "9"
 }
 
 enum NoticeKind { case info, warning, failure, cancelled }
@@ -149,7 +149,7 @@ struct Acceptance: Equatable {
     }
     var siri = false
     var writing = false
-    var canVerifyWriting: Bool { observed == .enabled && (composer == .unchecked || composer == .chatGPT) }
+    var canVerifyWriting: Bool { observed == .enabled && composer == .chatGPT }
     var verifiedWriting: Bool { canVerifyWriting && writing }
     var confirmed: Bool { siri && verifiedWriting }
 }
@@ -265,7 +265,7 @@ struct Snapshot: Equatable {
             if check.confirmed { return "你已确认 Siri 与系统写作工具均返回 ChatGPT 结果。" }
             return "请用下方两个示例验收。只在系统明确标明由 ChatGPT 提供结果时勾选。"
         case .available:
-            return "在 Siri 中点 ChatGPT → 设置 → 启用。可选择不登录。完成后更新上方选择。"
+            return "在 Siri 中选择 ChatGPT → 设置。使用 Siri AI 时先点「设置扩展」（Set Up Extensions），选择 ChatGPT 并开启。可选择不登录。"
         case .pending:
             return "灰色表示入口存在，尚不能确认原因。请检查屏幕使用时间、资源下载和服务可用地区。"
         case .qwen, .absent: break
@@ -277,7 +277,7 @@ struct Snapshot: Equatable {
             return "到「隐私与安全性」核对待批准的 RegionSpoof，批准后手动重启。若仍为 CH/A，请停止并检查或还原。"
         }
         if !owned && region != .mainland { return "未确认 CH/A，不安装区码组件。请核对账户地区、Siri 语言及 ChatGPT 服务可用性。" }
-        if protection == .standard { return "SIP 已开启，Harvey 已停用系统实验。请保留当前保护设置。" }
+        if protection == .standard { return "SIP 已开启，请保留当前保护。可从「提问与写作」连接独立 Siri 动作和右键服务，系统创作入口保持原样。" }
         if protection != .limited { return "系统保护状态异常或无法确认，Harvey 已停用系统实验。" }
         if !owned { return "仅在已备份、了解内核扩展风险并决定继续时，单独确认安装。" }
         if region != .us { return "尚未读到 LL/A。重启后重新检测，勿反复安装。" }

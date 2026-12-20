@@ -38,12 +38,32 @@ final class LabUITests: XCTestCase {
         picture.name = "HarveyLab-mainland"
         picture.lifetime = .keepAlways
         add(picture)
+        app.buttons["native-editor"].firstMatch.click()
+        let native = app.windows["macOS 写作工具"].firstMatch
+        XCTAssertTrue(native.waitForExistence(timeout: 4))
+        XCTAssertTrue(native.buttons["native-panel"].firstMatch.exists)
+        app.typeKey("w", modifierFlags: .command)
+        XCTAssertTrue(native.waitForNonExistence(timeout: 4))
+        app.buttons["gpt-workspace"].firstMatch.click()
+        let workspace = app.windows["Harvey · 提问与写作"].firstMatch
+        XCTAssertTrue(workspace.waitForExistence(timeout: 4))
+        XCTAssertFalse(workspace.buttons["gpt-review"].firstMatch.isEnabled)
+        let shot = XCTAttachment(data: workspace.screenshot().pngRepresentation, uniformTypeIdentifier: "public.png")
+        shot.name = "HarveyLab-workspace"
+        shot.lifetime = .keepAlways
+        add(shot)
+        app.typeKey("w", modifierFlags: .command)
+        XCTAssertTrue(workspace.waitForNonExistence(timeout: 4))
+        print("PASS AppKit editor and unbound GPT workspace close independently")
         picker.click()
         app.menuItems["已开启 ChatGPT"].firstMatch.click()
         XCTAssertTrue(app.checkBoxes.firstMatch.waitForExistence(timeout: 3))
         XCTAssertFalse(proofread.exists)
         XCTAssertEqual(app.checkBoxes.count, 2)
         for i in 0..<2 { XCTAssertEqual(String(describing: app.checkBoxes.element(boundBy: i).value ?? ""), "0") }
+        XCTAssertFalse(app.checkBoxes.element(boundBy: 1).isEnabled)
+        composer.click()
+        app.menuItems["ChatGPT"].firstMatch.click()
         app.checkBoxes.element(boundBy: 1).click()
         composer.click()
         app.menuItems["Qwen（千问）"].firstMatch.click()
@@ -110,6 +130,8 @@ final class LabUITests: XCTestCase {
         select("已开启 ChatGPT")
         XCTAssertTrue(app.checkBoxes.firstMatch.waitForExistence(timeout: 3))
         XCTAssertEqual(app.checkBoxes.count, 2)
+        app.popUpButtons["composer"].firstMatch.click()
+        app.menuItems["ChatGPT"].firstMatch.click()
         app.checkBoxes.element(boundBy: 0).click()
         app.checkBoxes.element(boundBy: 1).click()
         picture("acceptance")

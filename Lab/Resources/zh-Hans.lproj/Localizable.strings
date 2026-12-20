@@ -1,0 +1,7 @@
+"Ask Harvey GPT" = "询问 Harvey GPT";
+"Question" = "问题";
+"What would you like to ask?" = "你想问什么？";
+"Ask ${question}" = "提问 ${question}";
+"Send one question to the destination you connected in Harvey Siri Lab." = "发送一个问题给你在 Harvey Siri Lab 绑定的服务。";
+"Send this question to the linked Harvey ChatGPT shortcut? Its actions may share text." = "将这个问题交给已绑定的 Harvey ChatGPT 快捷指令吗？其中的动作可能会发送文本。";
+"Send this question to OpenAI API (gpt-5.4-mini)? API charges may apply." = "将这个问题发送到 OpenAI API（gpt-5.4-mini）吗？将按 API 用量计费。";
