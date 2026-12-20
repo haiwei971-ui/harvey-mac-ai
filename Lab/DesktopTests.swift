@@ -21,20 +21,23 @@ final class LabUITests: XCTestCase {
         XCTAssertTrue(choose.waitForExistence(timeout: 4))
         XCTAssertFalse(restore.exists)
         let authorize = app.buttons["authorize"].firstMatch
-        func approve(_ action: XCUIElement) {
+        func approve(_ action: XCUIElement, _ step: String) {
+            XCTAssertTrue(action.wait(for: \.isEnabled, toEqual: true, timeout: 5), step + " is not enabled")
+            XCTAssertTrue(action.wait(for: \.isHittable, toEqual: true, timeout: 5), step + " is not clickable")
             action.click()
-            XCTAssertTrue(authorize.waitForExistence(timeout: 4))
+            XCTAssertTrue(authorize.waitForExistence(timeout: 4), step + " did not open confirmation")
             XCTAssertFalse(authorize.isEnabled)
             app.checkBoxes["consent"].firstMatch.click()
             XCTAssertTrue(authorize.isEnabled)
             authorize.click()
             XCTAssertTrue(authorize.waitForNonExistence(timeout: 4))
+            print("PASS confirmed " + step)
         }
-        approve(choose)
+        approve(choose, "provider selection")
         XCTAssertTrue(restore.waitForExistence(timeout: 5))
         XCTAssertFalse(choose.exists)
         XCTAssertFalse(app.staticTexts["native-pass"].exists)
-        approve(restore)
+        approve(restore, "provider rollback")
         XCTAssertTrue(restore.waitForNonExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["native-pass"].exists)
         app.typeKey("q", modifierFlags: .command)

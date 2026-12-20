@@ -107,9 +107,6 @@ struct LabView: View {
                     VStack(alignment: .leading, spacing: 14) {
                         if check.observed != .enabled { summary(s) }
                         settings(s)
-                        if s.partner.backup != .none || s.allows(.chooseChatGPT, observed: check.observed, composer: check.composer) {
-                            partnerOptions(s)
-                        }
                         if check.observed == .enabled { verify }
                         if s.allows(.reloadSession, observed: check.observed, composer: check.composer) {
                             sessionReload(s)
@@ -123,6 +120,13 @@ struct LabView: View {
                     }.padding(.horizontal, 22).padding(.vertical, 16)
                 } else { Text("正在检查本机环境与组件…").padding(35) }
             }.disabled(model.busy)
+            // Keep both actions outside the scrolling form. A new status notice or
+            // collapsing Compose section must not move the next action under the footer.
+            if let s = model.state,
+               s.partner.backup != .none || s.allows(.chooseChatGPT, observed: check.observed, composer: check.composer) {
+                Divider()
+                partnerOptions(s).disabled(model.busy)
+            }
             Divider()
             HStack(spacing: 16) {
                 Link("风险与还原", destination: URL(string: "https://github.com/haiwei971-ui/harvey-mac-ai/blob/experimental/siri-lab/Lab/README.md")!)
@@ -247,20 +251,20 @@ struct LabView: View {
     }
 
     private func partnerOptions(_ state: Snapshot) -> some View {
-        VStack(alignment: .leading, spacing: 9) {
-            Label("系统提供方偏好", systemImage: "switch.2").font(.headline)
-            Text(state.partner.summary).font(.callout).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+        HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("系统提供方偏好 · 实验").font(.headline)
+                Text(state.partner.backup == .none ? "先保存千问偏好。不会开启扩展，能否启用由 macOS 决定。" : state.partner.recoveryHelp)
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }.frame(maxWidth: .infinity, alignment: .leading)
             if state.partner.backup == .none {
-                Text("实验功能。只尝试修改当前用户的选择，保留原值。扩展开关保持关闭，能否启用由 macOS 决定。")
-                    .fixedSize(horizontal: false, vertical: true)
-                option(.chooseChatGPT, state)
-            } else {
-                Text(state.partner.recoveryHelp).fixedSize(horizontal: false, vertical: true)
-                if state.partner.canRestore { option(.restorePartner, state) }
-                if state.allows(.clearPartnerBackup, observed: check.observed) { option(.clearPartnerBackup, state) }
+                option(.chooseChatGPT, state).fixedSize()
+            } else if state.partner.canRestore {
+                option(.restorePartner, state).fixedSize()
+            } else if state.allows(.clearPartnerBackup, observed: check.observed) {
+                option(.clearPartnerBackup, state).fixedSize()
             }
-        }.card()
+        }.padding(.horizontal, 22).padding(.vertical, 12)
     }
 
     private func sessionReload(_ state: Snapshot) -> some View {
