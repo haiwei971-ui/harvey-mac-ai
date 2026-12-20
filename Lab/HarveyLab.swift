@@ -12,7 +12,6 @@ struct Proposal: Identifiable {
 @MainActor
 final class LabModel: ObservableObject {
     let editor = NativeEditor()
-    let workspace = GPTWorkspace()
     @Published var state: Snapshot?
     @Published private(set) var writingSupport = WritingSupport.unknown
     @Published var evidence = Acceptance()
@@ -89,7 +88,6 @@ final class LabDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var allowExit = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApp.servicesProvider = self
         let view = LabView(model: model, quitAnyway: { [weak self] in
             guard let self, model.working != nil && model.closeRequested else { return }
             allowExit = true
@@ -124,35 +122,12 @@ final class LabDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         edit.addItem(withTitle: "全选", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         let windows = menu("窗口")
         windows.addItem(withTitle: "显示主窗口", action: #selector(show), keyEquivalent: "1").target = self
-        windows.addItem(withTitle: "提问与写作", action: #selector(openWriting), keyEquivalent: "2").target = self
         windows.addItem(withTitle: "最小化", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
         windows.addItem(withTitle: "关闭窗口", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         NSApp.mainMenu = bar
         NSApp.windowsMenu = windows
         show()
         model.scan()
-    }
-
-    @objc private func openWriting() {
-        guard model.working == nil, model.proposal == nil else { return }
-        model.workspace.open()
-    }
-
-    @objc(harveyWrite:userData:error:)
-    func harveyWrite(_ board: NSPasteboard, userData: String?, error outError: AutoreleasingUnsafeMutablePointer<NSString?>) {
-        guard model.working == nil, model.proposal == nil,
-              let code = userData, let action = ["ask": GPTTask.ask, "draft": .draft, "polish": .polish, "summary": .summary][code],
-              let value = board.string(forType: .string) else {
-            outError.pointee = "请选择纯文本，等系统任务完成后重试。"
-            return
-        }
-        do { try model.workspace.accept(value, action: action) }
-        catch GPTProblem.busy {
-            model.workspace.open()
-            outError.pointee = "已有草稿或任务。请先保留结果并点「清空」，再处理新的选区。"
-        } catch {
-            outError.pointee = "没有导入。请缩短选区或检查文本格式。"
-        }
     }
 
     @objc func show() {

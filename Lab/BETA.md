@@ -1,26 +1,19 @@
-# Harvey Siri Lab 0.2.0 Beta 3
+# Harvey Siri Lab 0.2.0 Beta 3 · Build 10
 
-**Build 9 · Apple 芯片 · macOS 27.3+ · 小范围测试候选**
+**仅供开发验证 · Apple 芯片 · macOS 27.3+ · 国行原生接入未通过**
 
-本版面向希望在系统 Siri 中使用 ChatGPT 的国行 Mac 用户。先打开应用做只读检查，再对照「系统设置 → Siri → 扩展」选择实际显示的内容。若系统已允许启用 ChatGPT，直接走系统设置即可。
+[系统接入条件](CONNECT.md) · [使用与还原](README.md) · [测试记录](https://github.com/haiwei971-ui/harvey-mac-ai/actions/workflows/siri-lab.yml?query=branch%3Aexperimental%2Fsiri-lab)
 
-[使用与还原](README.md) · [随包说明](BetaNotes.txt) · [测试记录](https://github.com/haiwei971-ui/harvey-mac-ai/actions/workflows/siri-lab.yml?query=branch%3Aexperimental%2Fsiri-lab)
+## 原生接入的验收标准
 
-## Beta 3 的新入口
+同时满足以下四项后才记录手动通过。没有任何一项可以由代理、独立 API 客户端、快捷指令或菜单服务代替。
 
-[连接和使用说明](CONNECT.md) · 由你在本机决定是否连接和发送。系统默认扩展不会因绑定而改变。
+- [ ] 在系统设置的 Siri 扩展列表直接看到 ChatGPT，并可在系统中开启。
+- [ ] 直接询问 Siri，收到明确标注 ChatGPT 的正确答案。
+- [ ] 备忘录自带写作工具的创作框显示 Compose with ChatGPT 或对应的本地化名称。
+- [ ] 在该创作框生成符合要求的正文，核对结果来源。
 
-- 从主窗口点「提问与写作」或按 ⌘2。可绑定自己审核的 ChatGPT 快捷指令，或使用独立的 OpenAI API 密钥。
-- Siri 和快捷指令新增 Ask Harvey GPT 和 Write with Harvey GPT。macOS 服务新增提问、创作、润色与摘要。选区进入草稿后仍需确认，已有草稿受到保护。
-- 「系统写作面板」使用标准 AppKit 文本编辑器。写作验收必须明确选中 ChatGPT 且核对其返回结果。独立连接不计入系统原生验收。
-
-### 独立功能验收
-
-- [ ] 保持 SIP 开启。用自己的测试指令或 API 密钥连接。确认仅绑定时没有发出问题。
-- [ ] 从备忘录的服务菜单打开选区。取消预览，确认没有发送，源文不变。再次选取内容时原草稿未被覆盖。
-- [ ] 用虚构文本完成一次创作，核对结果和目的地。取消运行与关闭窗口后不显示迟到的答案。
-- [ ] 确认 Ask Harvey GPT 和 Write with Harvey GPT 在快捷指令中可见。验证手动调用、取消确认、Siri 语音和断开连接后的拒绝行为。
-- [ ] 核对系统扩展报告，独立请求成功后系统 ChatGPT 状态保持原样。
+当前国行 27.3 样本的 Siri 扩展和创作框均显示千问。该组合明确未通过。Build 9 的独立调用功能已移除。请勿用模拟截图或绿色构建状态代替实测。
 
 ## 如何读系统诊断
 
@@ -56,7 +49,7 @@
 
 ## 测试范围
 
-- 自动测试使用本机进程回显和 URLProtocol 模拟响应，验证输入、取消、超时、异常响应、服务选区和菜单资源。无真实密钥。没有执行用户的快捷指令，未验证系统注册、语音识别、ChatGPT 账号或线上计费请求。
+- 自动测试覆盖 Siri 设置、系统创作提供方和两个手动结果的 120 种组合。打包检查会拒绝带有旧版 App Intents、服务或 API 客户端标记的程序。CI 不发布安装包。
 
 - 增加 CH/A、SIP 开启、仅千问、模型接口不可用的模拟场景，覆盖 3 种 AppKit 状态和 5 种手动校对结果。
 

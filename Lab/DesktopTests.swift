@@ -44,17 +44,10 @@ final class LabUITests: XCTestCase {
         XCTAssertTrue(native.buttons["native-panel"].firstMatch.exists)
         app.typeKey("w", modifierFlags: .command)
         XCTAssertTrue(native.waitForNonExistence(timeout: 4))
-        app.buttons["gpt-workspace"].firstMatch.click()
-        let workspace = app.windows["Harvey · 提问与写作"].firstMatch
-        XCTAssertTrue(workspace.waitForExistence(timeout: 4))
-        XCTAssertFalse(workspace.buttons["gpt-review"].firstMatch.isEnabled)
-        let shot = XCTAttachment(data: workspace.screenshot().pngRepresentation, uniformTypeIdentifier: "public.png")
-        shot.name = "HarveyLab-workspace"
-        shot.lifetime = .keepAlways
-        add(shot)
-        app.typeKey("w", modifierFlags: .command)
-        XCTAssertTrue(workspace.waitForNonExistence(timeout: 4))
-        print("PASS AppKit editor and unbound GPT workspace close independently")
+        XCTAssertFalse(app.buttons["gpt-workspace"].exists)
+        XCTAssertFalse(app.buttons["提问与写作"].exists)
+        XCTAssertFalse(app.windows["Harvey · 提问与写作"].exists)
+        print("PASS system editor and no alternate entry points")
         picker.click()
         app.menuItems["已开启 ChatGPT"].firstMatch.click()
         XCTAssertTrue(app.checkBoxes.firstMatch.waitForExistence(timeout: 3))

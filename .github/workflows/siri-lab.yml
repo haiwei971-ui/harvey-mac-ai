@@ -39,13 +39,8 @@ jobs:
       - run: python3 Lab/preflight.py .lab-vendor
       - name: Compile for 27.3 and test a read-only host fixture
         run: bash Lab/build.sh .lab-vendor
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        with:
-          name: HarveySiriLab-0.2.0-beta.3-arm64
-          path: |
-            dist/HarveySiriLab-0.2.0-beta.3-arm64.zip
-            dist/BetaNotes.txt
-            dist/CONNECT.md
-            dist/SHA256SUMS
-          if-no-files-found: error
-          retention-days: 30
+      # No application download while system ChatGPT is unverified on CH/A.
+      - name: Report system acceptance separately from build success
+        run: |
+          echo '### Native ChatGPT on CH/A — unverified' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Build checks do not prove that macOS offers ChatGPT in both Siri and Compose. No installable beta published.' >> "$GITHUB_STEP_SUMMARY"

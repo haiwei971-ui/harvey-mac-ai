@@ -51,14 +51,11 @@ struct LabView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack {
                         Text("Siri 与 ChatGPT").font(.title2.bold())
-                        Text(Edition.display).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                        Text("\(Edition.display) (\(Edition.build))").font(.caption.weight(.medium)).foregroundStyle(.secondary)
                     }
-                    Text("系统扩展 · 由你确认").font(.callout).foregroundStyle(.secondary)
+                    Text("仅核对 macOS 自带的 Siri 扩展与创作入口").font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button("提问与写作") { model.workspace.open() }
-                    .buttonStyle(.borderedProminent).disabled(model.working != nil)
-                    .accessibilityIdentifier("gpt-workspace")
                 if model.busy { ProgressView().controlSize(.small) }
                 Button { model.scan() } label: { Label("重新检测", systemImage: "arrow.clockwise") }
                     .keyboardShortcut("r").disabled(model.busy).accessibilityIdentifier("scan")
@@ -93,9 +90,9 @@ struct LabView: View {
                         summary(s)
                         settings(s)
                         if check.observed == .enabled { verify }
-                        else if check.observed.missingChatGPT {
-                            if s.offersExperiment(check.observed) { experiments(s) }
-                            if s.supported { proofread }
+                        else if check.observed != .unchecked {
+                            if s.supported { writingTools }
+                            if check.observed.missingChatGPT && s.offersExperiment(check.observed) { experiments(s) }
                         }
                         if s.owned || s.locationStore { recovery(s) }
                     }.padding(.horizontal, 22).padding(.vertical, 16)
@@ -159,6 +156,10 @@ struct LabView: View {
 
     private func settings(_ s: Snapshot) -> some View {
         VStack(alignment: .leading, spacing: 12) {
+            Label(check.verdict.rawValue, systemImage: check.confirmed ? "checkmark.circle.fill" : "info.circle")
+                .font(.callout.weight(.medium)).foregroundStyle(check.confirmed ? Color.green : Color.primary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("native-verdict")
             HStack {
                 Text("Siri 扩展").font(.headline)
                 Spacer()
@@ -180,7 +181,7 @@ struct LabView: View {
         }.card()
     }
 
-    private var proofread: some View {
+    private var writingTools: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("写作工具").font(.headline)
@@ -188,7 +189,9 @@ struct LabView: View {
                 Text("AppKit · " + model.writingSupport.rawValue).font(.callout).foregroundStyle(.secondary)
                 nativeButton
             }
-            Text(check.proofread.guidance).fixedSize(horizontal: false, vertical: true)
+            compose
+            Divider()
+            Text(check.proofread.guidance).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
             HStack {
                 Picker("校对结果", selection: $model.evidence.proofread) {
@@ -199,8 +202,6 @@ struct LabView: View {
                     .accessibilityIdentifier("copy-sample")
                     .help("将一段虚构的英文示例写入剪贴板，不会读取备忘录或自动运行校对。")
             }
-            Divider()
-            compose
         }.card()
     }
 
@@ -241,13 +242,13 @@ struct LabView: View {
             Label(check.confirmed ? "两项均已手动确认" : "在系统中验收（手动）",
                   systemImage: check.confirmed ? "checkmark.circle.fill" : "checklist").font(.headline)
             Text("唤起 Siri，说「问 ChatGPT，十二加七是多少？」核对答案 19 和来源。")
-            Toggle("Siri 显示来自 ChatGPT 的正确回答", isOn: $model.evidence.siri)
+            Toggle("系统 Siri 已标明 ChatGPT 并返回正确回答", isOn: $model.evidence.siri)
             Divider()
             HStack { compose; Spacer(); nativeButton }
             if check.canVerifyWriting {
                 Text("在备忘录中选取「明天下午三点开会」，用系统写作工具中的 ChatGPT 撰写邀请函，核对时间。")
             }
-            Toggle("写作工具已用 ChatGPT 生成邀请函", isOn: $model.evidence.writing)
+            Toggle("备忘录的系统创作框已用 ChatGPT 生成邀请函", isOn: $model.evidence.writing)
                 .disabled(!check.canVerifyWriting)
             Text("请仅在结果明确标注 ChatGPT 时勾选。关闭窗口或重新检测会清空记录。").font(.caption).foregroundStyle(.secondary)
         }.card()

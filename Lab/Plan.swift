@@ -2,7 +2,7 @@ import Foundation
 
 enum Edition {
     static let display = "0.2.0 Beta 3"
-    static let build = "9"
+    static let build = "10"
 }
 
 enum NoticeKind { case info, warning, failure, cancelled }
@@ -92,9 +92,9 @@ enum ComposeProvider: String, CaseIterable {
 
     var hint: String {
         switch self {
-        case .unchecked: return "在「写作工具」中点 Compose…，查看顶部名称，无需发送内容。"
-        case .qwen: return "创作入口显示千问。即使校对成功，也没有验证 ChatGPT。"
-        case .chatGPT: return "入口显示 ChatGPT。是否能生成内容仍需单独验证。"
+        case .unchecked: return "在备忘录打开「写作工具 → 创作」（Compose…），核对顶部的提供方名称。"
+        case .qwen: return "创作入口显示千问（Compose with Qwen）。校对成功也不能通过 ChatGPT 验收。"
+        case .chatGPT: return "仅在系统创作框直接显示 ChatGPT（Compose with ChatGPT）时选择此项。还需核对生成结果。"
         case .unknown, .absent: return "暂时无法确认创作提供方。仅凭菜单或校对结果无法判断。"
         }
     }
@@ -132,6 +132,16 @@ enum Observation: String, CaseIterable {
     var missingChatGPT: Bool { self == .qwen || self == .absent }
 }
 
+enum NativeVerdict: String {
+    case unchecked = "待查看系统入口"
+    case bothQwen = "未通过 · Siri 和创作均显示千问"
+    case siriMissing = "未通过 · Siri 未提供 ChatGPT"
+    case siriDisabled = "待开启系统 ChatGPT 扩展"
+    case composeMissing = "未通过 · 系统创作未显示 ChatGPT"
+    case resultsPending = "两个入口均显示 ChatGPT · 待核对实际结果"
+    case confirmed = "手动通过 · Siri 和系统创作均已返回 ChatGPT 结果"
+}
+
 struct Acceptance: Equatable {
     var observed = Observation.unchecked {
         didSet {
@@ -151,7 +161,15 @@ struct Acceptance: Equatable {
     var writing = false
     var canVerifyWriting: Bool { observed == .enabled && composer == .chatGPT }
     var verifiedWriting: Bool { canVerifyWriting && writing }
-    var confirmed: Bool { siri && verifiedWriting }
+    var verdict: NativeVerdict {
+        if observed == .qwen && composer == .qwen { return .bothQwen }
+        if observed.missingChatGPT { return .siriMissing }
+        if [.qwen, .absent, .unknown].contains(composer) { return .composeMissing }
+        if observed == .available || observed == .pending { return .siriDisabled }
+        guard canVerifyWriting else { return .unchecked }
+        return siri && verifiedWriting ? .confirmed : .resultsPending
+    }
+    var confirmed: Bool { verdict == .confirmed }
 }
 
 extension Notice {
@@ -277,7 +295,9 @@ struct Snapshot: Equatable {
             return "到「隐私与安全性」核对待批准的 RegionSpoof，批准后手动重启。若仍为 CH/A，请停止并检查或还原。"
         }
         if !owned && region != .mainland { return "未确认 CH/A，不安装区码组件。请核对账户地区、Siri 语言及 ChatGPT 服务可用性。" }
-        if protection == .standard { return "SIP 已开启，请保留当前保护。可从「提问与写作」连接独立 Siri 动作和右键服务，系统创作入口保持原样。" }
+        if protection == .standard {
+            return "SIP 已开启，请保持原有保护。请在「屏幕时间 → 内容与隐私 → 智能与 Siri」核对智能扩展和写作工具限制。允许访问也不保证系统会提供 ChatGPT。"
+        }
         if protection != .limited { return "系统保护状态异常或无法确认，Harvey 已停用系统实验。" }
         if !owned { return "仅在已备份、了解内核扩展风险并决定继续时，单独确认安装。" }
         if region != .us { return "尚未读到 LL/A。重启后重新检测，勿反复安装。" }
@@ -293,6 +313,7 @@ struct Snapshot: Equatable {
          "本机记录 · \(ownershipLabel) · 定位备份目录 \(locationStore ? "存在" : "未确认")",
          "包内校验 · 区码 \(regionAssetsOK ? "通过" : "失败") · 定位 \(locationAssetsOK ? "通过" : "失败")",
          "手动观察 · Siri 扩展 \(check.observed.rawValue) · 创作入口 \(check.composer.rawValue)",
-         "ChatGPT · Siri \(check.observed == .enabled && check.siri ? "手动通过" : "未确认") · 写作工具 \(check.verifiedWriting ? "手动通过" : "未确认")"].joined(separator: "\n")
+         "ChatGPT · Siri \(check.observed == .enabled && check.siri ? "手动通过" : "未确认") · 写作工具 \(check.verifiedWriting ? "手动通过" : "未确认")",
+         "系统原生验收（手动）· \(check.verdict.rawValue)"].joined(separator: "\n")
     }
 }

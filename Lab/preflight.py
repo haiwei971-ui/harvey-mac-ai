@@ -17,20 +17,22 @@ def expect_rejection(path, name):
 
 def check(upstream):
     info = plistlib.loads((HERE / "Info.plist").read_bytes())
-    if info["LSMinimumSystemVersion"] != "27.3" or info["CFBundleVersion"] != "9":
+    if info["LSMinimumSystemVersion"] != "27.3" or info["CFBundleVersion"] != "10":
         raise ValueError("Mac target or build disagrees with Beta 3")
     workflow = (HERE.parent / ".github/workflows/siri-lab.yml").read_text()
     if "ref: " + MANIFEST["commit"] not in workflow or "repository: " + MANIFEST["repository"] not in workflow:
         raise ValueError("Pinned source differs from workflow")
     build = (HERE / "build.sh").read_text()
-    archive = "HarveySiriLab-0.2.0-beta.3-arm64"
+    archive = "HarveySiriLab-0.2.0-beta.3-build.10-arm64"
     plan = (HERE / "Plan.swift").read_text()
     if not all(check in text for check, text in [
-        (archive + ".zip", build), ("dist/" + archive + ".zip", workflow),
-        ("name: " + archive, workflow), ('static let display = "0.2.0 Beta 3"', plan),
-        ('static let build = "9"', plan), ("Beta 3  ·  Build 9", (HERE / "BetaNotes.txt").read_text())
+        (archive + ".zip", build),
+        ('static let display = "0.2.0 Beta 3"', plan),
+        ('static let build = "10"', plan), ("Beta 3  ·  Build 10", (HERE / "BetaNotes.txt").read_text())
     ]):
         raise ValueError("Beta package, notes and application version must agree")
+    if "Lab/GPT" in build or "appintentsmetadataprocessor" in build:
+        raise ValueError("Unexpected alternate GPT integration in native build")
     production = next(l for l in build.splitlines() if l.startswith("files="))
     if any(x in production for x in ["Check", "Tests", "Fixture", "*"]):
         raise ValueError("Test-only code in binary build list")

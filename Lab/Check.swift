@@ -113,6 +113,35 @@ struct Checks {
         precondition(!demo.evidence.confirmed && !domestic.report(demo.evidence).contains("写作工具 手动通过"))
         demo.evidence.composer = .chatGPT
         precondition(!demo.evidence.confirmed)
+        var cases = 0
+        for observation in Observation.allCases {
+            for provider in ComposeProvider.allCases {
+                for hasSiriAnswer in [false, true] {
+                    for hasDraft in [false, true] {
+                        var step = Acceptance()
+                        step.observed = observation
+                        step.composer = provider
+                        step.proofread = .works
+                        // Even stale checks or a successful proofread cannot override either OS label.
+                        step.siri = hasSiriAnswer
+                        step.writing = hasDraft
+                        let valid = observation == .enabled && provider == .chatGPT && hasSiriAnswer && hasDraft
+                        precondition(step.confirmed == valid)
+                        let actual = domestic.report(step, support: .supported)
+                        precondition(actual.contains(NativeVerdict.confirmed.rawValue) == valid)
+                        if observation == .qwen && provider == .qwen {
+                            precondition(step.verdict == .bothQwen && actual.contains("Siri 和创作均显示千问"))
+                        }
+                        if observation == .enabled && provider == .qwen {
+                            precondition(step.verdict == .composeMissing)
+                        }
+                        cases += 1
+                    }
+                }
+            }
+        }
+        precondition(cases == 120)
+        print("PASS 120 native cases require both OS providers and both real-result attestations")
         print("PASS Compose labels cannot verify ChatGPT, provider changes clear previous writing results")
         precondition(state.allows(.install, observed: .qwen))
         for observed in [Observation.unchecked, .available, .enabled, .pending] {
@@ -233,7 +262,6 @@ struct Checks {
                     if delegate.model.state != nil, let window = delegate.window, window.isVisible {
                         precondition(!delegate.model.busy && delegate.model.proposal == nil)
                         precondition(delegate.model.evidence == Acceptance() && NSApp.modalWindow == nil)
-                        do { try await GPTChecks.run(delegate) } catch { fatalError("GPT fixture failed: \(error)") }
                         window.performClose(nil)
                         precondition(!window.isVisible)
                         _ = delegate.applicationShouldHandleReopen(app, hasVisibleWindows: false)
