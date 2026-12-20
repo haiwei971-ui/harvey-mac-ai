@@ -47,11 +47,12 @@ if [[ "${GITHUB_ACTIONS:-}" = true && "${RUNNER_ENVIRONMENT:-}" = github-hosted 
   grep -q '^PASS 1620 native selection gates' "$work/check.log"
   grep -q '^PASS 8 structured provider states' "$work/check.log"
   grep -q '^PASS CH/A blocked ChatGPT' "$work/check.log"
+  grep -q '^PASS 64 regional inputs' "$work/check.log"
   grep -q '^PASS read-only host window' "$work/check.log"
 fi
 mkdir -p dist
 python3 Lab/verification.py "$app"
-archive="HarveySiriLab-0.2.0-beta.3-build.12-arm64.zip"
+archive="HarveySiriLab-0.2.0-beta.3-build.13-arm64.zip"
 ditto -c -k --keepParent "$app" "$work/$archive"
 ditto -x -k "$work/$archive" "$work/out"
 copy="$work/out/Harvey Siri Lab.app"
@@ -66,10 +67,10 @@ if python3 -c 'import platform,sys; sys.exit(tuple(map(int,platform.mac_ver()[0]
 else
   echo "SKIP packaged runtime on older host. No device validation."
 fi
-cp Lab/BetaNotes.txt Lab/CONNECT.md Lab/READ-ONLY.md "$work/"
+cp Lab/BetaNotes.txt Lab/CONNECT.md Lab/READ-ONLY.md Lab/WHY.md "$work/"
 cd "$work"
 shasum -a 256 "$bin" "$helper"
-shasum -a 256 "$archive" BetaNotes.txt CONNECT.md READ-ONLY.md | tee SHA256SUMS
+shasum -a 256 "$archive" BetaNotes.txt CONNECT.md READ-ONLY.md WHY.md | tee SHA256SUMS
 shasum -a 256 -c SHA256SUMS
-cp "$archive" BetaNotes.txt CONNECT.md READ-ONLY.md SHA256SUMS "$dist/"
+cp "$archive" BetaNotes.txt CONNECT.md READ-ONLY.md WHY.md SHA256SUMS "$dist/"
 echo "PASS lab signature, arm64, deployment, archive and extracted copy"

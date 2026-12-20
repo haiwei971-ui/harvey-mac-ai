@@ -33,20 +33,24 @@ final class LabModel: ObservableObject {
         partnerRefresh?.cancel()
         guard !busy, let baseline = state, baseline.supported else { return }
         partnerRefresh = Task { [weak self] in
-            let current = await Task.detached(priority: .utility) { Hardware.readPartner() }.value
+            let current = await Task.detached(priority: .utility) { Hardware.updatingProvider(baseline) }.value
             guard !Task.isCancelled else { return }
-            self?.reconcilePartner(current, after: baseline)
+            self?.reconcileProvider(current, after: baseline)
         }
     }
 
-    func reconcilePartner(_ current: Partner, after baseline: Snapshot) {
-        guard !busy, state == baseline, baseline.partner != current else { return }
+    func reconcileProvider(_ current: Snapshot, after baseline: Snapshot) {
+        guard !busy, state == baseline, baseline != current else { return }
         proposal = nil
         evidence = Acceptance()
         copied = nil
-        state?.partner = current
+        state = current
         if notice == nil || notice?.kind == .info {
-            notice = Notice(.warning, "系统扩展记录已变化，之前的核对结果已清空。请以当前 Siri 设置和创作面板为准。")
+            if baseline.partner.chatGPT == .blocked && current.partner.chatGPT == .notBlocked {
+                notice = Notice(.info, "ChatGPT 不可用标记已消失。请重新打开 Siri 设置，确认是否出现 ChatGPT，再检查备忘录的创作入口。")
+            } else {
+                notice = Notice(.warning, "系统扩展或可用性记录已变化，之前的核对结果已清空。请以当前 Siri 设置和创作面板为准。")
+            }
         }
     }
 

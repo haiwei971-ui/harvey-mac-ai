@@ -10,6 +10,25 @@ struct Partner: Equatable {
     }
     enum Backup { case none, qwen, invalid }
 
+    struct Access: Equatable {
+        enum Setting: String {
+            case missing = "未读到", allowed = "值为允许", denied = "值为禁止", invalid = "无法识别"
+            init(_ raw: Any?) {
+                guard raw != nil else { self = .missing; return }
+                guard let allowed = Partner.flag(raw) else { self = .invalid; return }
+                self = allowed ? .allowed : .denied
+            }
+        }
+        var integrations = Setting.missing
+        var writing = Setting.missing
+        var managed = false
+        var denied: Bool { integrations == .denied || writing == .denied }
+        var stop: Bool { denied || managed || integrations == .invalid || writing == .invalid }
+        var summary: String {
+            "智能扩展 " + integrations.rawValue + " · 写作工具 " + writing.rawValue + (managed ? " · 受管理" : "")
+        }
+    }
+
     // A missing key is not a negative answer. Do not keep the raw value or
     // unknown provider IDs. Only the last two states carry a usable flag.
     enum Entry: String {
@@ -41,6 +60,7 @@ struct Partner: Equatable {
     var qwenUnavailable: Bool? { qwen.unavailable }
     var restricted = false
     var backup = Backup.none
+    var access = Access()
 
     // Do not coerce arbitrary numbers or strings to a permission or an off switch.
     static func flag(_ value: Any?) -> Bool? {
@@ -51,7 +71,8 @@ struct Partner: Equatable {
         return nil
     }
 
-    static func parse(selection: Any?, settings: Any?, enabled: Any?, restricted: Bool, backup: Backup) -> Partner {
+    static func parse(selection: Any?, settings: Any?, enabled: Any?, restricted: Bool, backup: Backup,
+                      access: Access = Access()) -> Partner {
         let entries = settings as? [String: Any]
         func entry(_ provider: Provider) -> Entry {
             guard settings != nil else { return .noList }
@@ -64,7 +85,7 @@ struct Partner: Equatable {
         }
         return Partner(selection: (selection as? String).flatMap(Provider.init(rawValue:)),
                        enabled: flag(enabled), chatGPT: entry(.chatGPT),
-                       qwen: entry(.qwen), restricted: restricted, backup: backup)
+                       qwen: entry(.qwen), restricted: restricted || access.stop, backup: backup, access: access)
     }
 
     var canChoose: Bool {

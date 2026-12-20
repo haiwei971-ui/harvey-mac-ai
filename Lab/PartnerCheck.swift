@@ -111,13 +111,18 @@ extension Checks {
         foreground.evidence.siri = true
         foreground.evidence.writing = true
         foreground.copied = .report
-        foreground.reconcilePartner(s.partner, after: s)
+        foreground.reconcileProvider(s, after: s)
         precondition(foreground.evidence.confirmed && foreground.copied == .report)
-        foreground.reconcilePartner(changed, after: s)
+        var blockedState = s
+        blockedState.partner = changed
+        foreground.reconcileProvider(blockedState, after: s)
         precondition(foreground.evidence == Acceptance() && foreground.copied == nil)
         precondition(foreground.state?.partner == changed && foreground.notice?.kind == .warning)
-        foreground.reconcilePartner(known, after: s)
+        foreground.reconcileProvider(base, after: s)
         precondition(foreground.state?.partner == changed)
+        foreground.notice = nil
+        foreground.reconcileProvider(s, after: blockedState)
+        precondition(foreground.notice?.text.contains("标记已消失") == true && !foreground.evidence.confirmed)
         s.partner = known
         precondition(!s.offersExperiment(.qwen, composer: .qwen))
         let dialog = LabModel()
@@ -127,7 +132,7 @@ extension Checks {
         let prompt = dialog.proposal!
         dialog.confirm(prompt, consented: false)
         precondition(!dialog.busy)
-        dialog.reconcilePartner(changed, after: s)
+        dialog.reconcileProvider(blockedState, after: s)
         precondition(dialog.proposal == nil && dialog.state?.partner == changed)
         dialog.confirm(prompt, consented: true)
         precondition(!dialog.busy)

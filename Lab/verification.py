@@ -11,7 +11,7 @@ def verify(app):
     c = app / "Contents"
     info = plistlib.loads((c / "Info.plist").read_bytes())
     if info["CFBundleIdentifier"] != "io.github.haiwei971-ui.harvey-siri-lab" or \
-            info["CFBundleShortVersionString"] != "0.2.0" or info["CFBundleVersion"] != "12" or \
+            info["CFBundleShortVersionString"] != "0.2.0" or info["CFBundleVersion"] != "13" or \
             info["LSMinimumSystemVersion"] != "27.3":
         raise ValueError("Wrong product, version or platform")
     for key in ("HarveySiriLab", "HarveyLab.icns"):

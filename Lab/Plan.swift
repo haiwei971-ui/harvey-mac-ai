@@ -2,7 +2,7 @@ import Foundation
 
 enum Edition {
     static let display = "0.2.0 Beta 3"
-    static let build = "12"
+    static let build = "13"
 }
 
 enum NoticeKind { case info, warning, failure, cancelled }
@@ -104,6 +104,7 @@ enum ComposeProvider: String, CaseIterable {
 enum RegionalPolicy: String {
     case mainland = "存在大陆策略信号"
     case other = "符合非大陆策略特征"
+    case regional = "仅有设备端模型的地区限制线索"
     case unknown = "无法判断地区策略"
 }
 
@@ -122,10 +123,30 @@ enum SessionRegion: String {
 /// These undocumented inputs can disappear on update. A GREYMATTER answer
 /// alone says nothing about the ChatGPT extension.
 struct Eligibility: Equatable {
+    enum Language: String {
+        case unknown = "未确认", mismatch = "设备与 Siri 语言不匹配", device = "设备语言受限"
+        case siri = "Siri 语言受限", both = "设备和 Siri 语言均受限", matched = "系统记录显示语言匹配"
+        var needsReview: Bool { self != .matched && self != .unknown }
+    }
+    enum Input: String, CaseIterable {
+        case device = "设备销售区", account = "账单地区", location = "所在地"
+        var key: String {
+            switch self {
+            case .device: return "DEVICE_REGION_CODE"
+            case .account: return "COUNTRY_BILLING"
+            case .location: return "COUNTRY_LOCATION"
+            }
+        }
+    }
     var readable = false
     var externalBoot = false
     var denied = false
     var policy = RegionalPolicy.unknown
+    var language = Language.unknown
+    var inputs = [Input]()
+    var inputSummary: String {
+        inputs.isEmpty ? "未确认具体地区因素" : inputs.map(\.rawValue).joined(separator: "、") + "相关信号"
+    }
     var hint: String {
         if externalBoot { return "提示外置启动限制" }
         if denied { return "提示资格受限" }
@@ -133,31 +154,50 @@ struct Eligibility: Equatable {
     }
     init(_ data: Data? = nil) {
         guard let data, data.count <= 2_097_152,
-              let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
-              let core = plist["OS_ELIGIBILITY_DOMAIN_GREYMATTER"] as? [String: Any],
-              let answer = core["os_eligibility_answer_t"] as? Int else { return }
-        readable = true
-        denied = answer == 2
-        let status = core["status"] as? [String: Any] ?? [:]
-        externalBoot = status.contains {
-            ($0.key == "EXTERNAL_BOOT_DRIVE" || $0.key == "OS_ELIGIBILITY_INPUT_EXTERNAL_BOOT_DRIVE") &&
-            ($0.value as? Int) == 2
+              let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else { return }
+        func code(_ value: Any?) -> Int? {
+            guard let n = value as? NSNumber, ["s", "i", "l", "q"].contains(String(cString: n.objCType)),
+                  [2, 3, 4].contains(n.intValue), n == NSNumber(value: n.intValue) else { return nil }
+            return n.intValue
         }
         func domain(_ suffix: String) -> [String: Any]? {
             plist["OS_ELIGIBILITY_DOMAIN_" + suffix] as? [String: Any]
         }
         func result(_ suffix: String) -> Int? {
-            domain(suffix)?["os_eligibility_answer_t"] as? Int
+            code(domain(suffix)?["os_eligibility_answer_t"])
         }
+        func signal(_ domainName: String, _ key: String) -> Int? {
+            let status = domain(domainName)?["status"] as? [String: Any]
+            return code(status?["OS_ELIGIBILITY_INPUT_" + key])
+        }
+        let core = "GREYMATTER"
+        let answer = result(core)
+        readable = answer == 2 || answer == 4
+        denied = answer == 2
+        let status = domain(core)?["status"] as? [String: Any]
+        externalBoot = signal(core, "EXTERNAL_BOOT_DRIVE") == 2 || code(status?["EXTERNAL_BOOT_DRIVE"]) == 2
+        let match = signal(core, "DEVICE_AND_SIRI_LANGUAGE_MATCH")
+        let device = signal(core, "DEVICE_LANGUAGE")
+        let siri = signal(core, "SIRI_LANGUAGE")
+        if match == 2 { language = .mismatch }
+        else if device == 2 && siri == 2 { language = .both }
+        else if device == 2 { language = .device }
+        else if siri == 2 { language = .siri }
+        else if match == 3 && device == 3 && siri == 3 { language = .matched }
+
+        // The domains test different conditions. Only use the input for the matching
+        // answer. A Foundation Models rejection does not identify the Siri provider.
         let regional = result("BEMBIDION")
         let labels = result("AI_LABELING")
         let models = result("FOUNDATION_MODELS")
-        let inputs = domain("FOUNDATION_MODELS")?["status"] as? [String: Any]
-        let blockedRegion = ["DEVICE_REGION_CODE", "COUNTRY_BILLING", "COUNTRY_LOCATION"].contains {
-            inputs?["OS_ELIGIBILITY_INPUT_" + $0] as? Int == 2
+        inputs = Input.allCases.filter { input in
+            (regional == 4 && signal("BEMBIDION", input.key) == 3) ||
+            (models == 2 && signal("FOUNDATION_MODELS", input.key) == 2)
         }
-        if regional == 4 || labels == 4 || (models == 2 && blockedRegion) {
+        if regional == 4 || labels == 4 {
             policy = .mainland
+        } else if !inputs.isEmpty {
+            policy = .regional
         } else if answer == 4, regional == 2, models == 4,
                   plist["OS_ELIGIBILITY_DOMAIN_AI_LABELING"] == nil || labels == 2 {
             // Missing data alone must never be interpreted as a policy transition.
@@ -301,7 +341,7 @@ struct Snapshot: Equatable {
     var sessionMismatch: Bool { eligibility.policy == .other && sessionRegion == .mainland }
     var providerHint: String {
         if sessionMismatch { return "地区策略与用户缓存不一致，缓存仍指向大陆" }
-        return eligibility.policy.rawValue + " · 用户缓存 " + sessionRegion.rawValue
+        return eligibility.policy.rawValue + " · " + eligibility.inputSummary + " · 用户缓存 " + sessionRegion.rawValue
     }
     var owned = false
     var installed = false
@@ -329,6 +369,7 @@ struct Snapshot: Equatable {
         if action == .remove { return owned && regionAssetsOK }
         if action == .restorePartner { return partner.canRestore }
         if action == .clearPartnerBackup { return partner.backup == .qwen && partner.selection == .qwen }
+        guard !eligibility.language.needsReview else { return false }
         if action == .chooseChatGPT {
             // A local Foundation Models error does not establish partner eligibility.
             return observed == .qwen && composer == .qwen && partner.canChoose &&
@@ -366,8 +407,40 @@ struct Snapshot: Equatable {
         [Change.install, .refresh, .locate].contains { allows($0, observed: observed, composer: composer) }
     }
 
+    enum Review { case restrictions, language, serviceRegion }
+    func review(_ check: Acceptance) -> Review? {
+        guard supported, check.observed != .enabled, check.observed != .available,
+              check.composer != .chatGPT, caution == nil else { return nil }
+        if partner.access.denied { return .restrictions }
+        if eligibility.language.needsReview { return .language }
+        guard !partner.restricted, partner.chatGPT == .blocked,
+              partner.qwen == .notBlocked, !sessionMismatch else { return nil }
+        return .serviceRegion
+    }
+
+    var regionExplanation: String {
+        if eligibility.policy == .mainland && eligibility.inputs.contains(.device) && region == .mainland {
+            return "大陆策略和设备销售区信号与 CH/A 一致。未读到 ChatGPT 的具体拒绝原因。"
+        }
+        if region == .mainland {
+            return "Apple 将大陆购买列为千问适用条件。CH/A 不能单独解释 ChatGPT 不可用，还需核对服务地区。"
+        }
+        return "当前记录只有千问未标记不可用。请核对 ChatGPT 服务地区及系统限制。"
+    }
+
     func next(_ check: Acceptance) -> String {
         guard supported else { return "需要 macOS 27.3 或更高版本。" }
+        switch review(check) {
+        case .restrictions:
+            let remedy = partner.access.managed ? "请联系设备管理员核对策略。" : "请在「屏幕时间 → 内容与隐私 → 智能与 Siri」核对这两项。"
+            return partner.access.summary + "。" + remedy + "允许访问仍需满足服务地区条件。"
+        case .language:
+            return eligibility.language.rawValue + "。请让系统和 Siri 使用同一种受支持的语言，等待语言资源下载后重新检测。"
+        case .serviceRegion:
+            let detail = partner.selectionConflict ?? "系统记录将 ChatGPT 标为不可用。"
+            return detail + regionExplanation
+        case nil: break
+        }
         switch check.observed {
         case .unchecked:
             if let conflict = partner.selectionConflict { return conflict }
@@ -408,7 +481,7 @@ struct Snapshot: Equatable {
             return "系统记录将 ChatGPT 标为不可用，不能通过切换偏好开启。请以系统入口为准。"
         }
         if eligibility.policy == .mainland && protection == .standard && check.observed == .qwen {
-            return "SIP 已开启。系统地区策略与当前千问入口一致。刷新缓存不能切换提供方，无需重复校对或启用千问。"
+            return "系统地区策略与当前千问入口一致。刷新缓存不能切换提供方，无需重复校对或启用千问。"
         }
         if readiness == .off { return "系统模型接口报告未启用。请核对系统设置中的 Apple 智能状态，再重新检测。" }
         if readiness == .pending { return "模型尚未就绪，请保持联网和供电，待下载完成再检测。" }
@@ -431,6 +504,7 @@ struct Snapshot: Equatable {
          "设备端模型接口 · \(readiness.rawValue) (\(readiness.reason))",
          "系统资格线索 · \(eligibility.hint)",
          "扩展地区线索 · \(providerHint)",
+         "语言线索 · \(eligibility.language.rawValue) · 访问限制 · \(partner.access.summary)",
          "系统扩展记录 · \(partner.summary)",
          "提供方还原记录 · \(partner.backup == .none ? "无" : (partner.backup == .qwen ? "存在" : "异常"))",
          "写作工具支持 (AppKit) · \(support.rawValue) · 手动校对 \(check.proofread.rawValue)",

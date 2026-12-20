@@ -1,5 +1,7 @@
 """Exercise the exact copyable command and synthetic preferences, without writing defaults."""
 import json
+import plistlib
+import tempfile
 import subprocess
 from pathlib import Path
 
@@ -59,6 +61,47 @@ def check_probe():
         raise ValueError("Assistant and partner domains must remain independent")
     print("PASS read-only macOS probe, 8 structured preference samples and independent assistant flag")
 
+
+    # Exercise the same osascript reader against binary plists in a disposable directory.
+    policy_doc = Path(__file__).with_name("WHY.md").read_text()
+    command = policy_doc.split("```bash\n", 1)[1].split("\n```", 1)[0] + "\n"
+    if not command.startswith("/usr/bin/osascript -l JavaScript <<'LAB'\n") or not command.endswith("\nLAB\n"):
+        raise ValueError("Unexpected regional reader format")
+    if command.count("/private/var/db/") != 1 or any(x in command for x in [
+        "Application(", "doShellScript", "writeTo", "setObject", "https:", "NSUserDefaults"
+    ]):
+        raise ValueError("Unexpected regional reader behavior")
+    if not evaluate(command).startswith("资格线索 · "):
+        raise ValueError("Unclassified host result")
+    with tempfile.TemporaryDirectory() as tmp:
+        fixture = command.replace("/private/var/db/", tmp + "/")
+        first = Path(tmp) / "eligibilityd" / "eligibility.plist"
+        second = Path(tmp) / "os_eligibility" / "eligibility.plist"
+        for target in (first, second):
+            target.parent.mkdir()
+        if evaluate(fixture) != "资格线索 · 未读到可识别的记录":
+            raise ValueError("Missing files misclassified")
+
+        def domain(answer, **inputs):
+            return {"os_eligibility_answer_t": answer,
+                    "status": {"OS_ELIGIBILITY_INPUT_" + k: v for k, v in inputs.items()}}
+
+        def write(path, **domains):
+            path.write_bytes(plistlib.dumps({"OS_ELIGIBILITY_DOMAIN_" + k: v for k, v in domains.items()},
+                                          fmt=plistlib.FMT_BINARY))
+
+        write(first, BEMBIDION=domain(4, DEVICE_REGION_CODE=3, UNKNOWN="never-export-this"))
+        if evaluate(fixture) != "资格线索 · 存在大陆策略信号 · 设备销售区 · 语言未确认":
+            raise ValueError("Missing core masked regional input")
+        write(second, GREYMATTER=domain(4, DEVICE_AND_SIRI_LANGUAGE_MATCH=2),
+              FOUNDATION_MODELS=domain(2, COUNTRY_BILLING=2, COUNTRY_LOCATION=2))
+        if evaluate(fixture) != "资格线索 · 仅设备端模型有地区限制线索 · 账单地区、所在地 · 语言不匹配":
+            raise ValueError("Mixed snapshots or misidentified provider")
+        write(first, GREYMATTER=domain(4, DEVICE_LANGUAGE=3, SIRI_LANGUAGE=3, DEVICE_AND_SIRI_LANGUAGE_MATCH=3),
+              BEMBIDION=domain("4", DEVICE_REGION_CODE=3), AI_LABELING=domain(False))
+        if evaluate(fixture) != "资格线索 · 大陆策略未确认 · 未确认具体地区因素 · 语言匹配":
+            raise ValueError("Malformed policy data misclassified")
+        print("PASS read-only regional probe, 4 binary plist and fallback cases")
 
 if __name__ == "__main__":
     check_probe()

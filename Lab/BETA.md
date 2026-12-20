@@ -1,4 +1,6 @@
-# Harvey Siri Lab 0.2.0 Beta 3 · Build 12
+# Harvey Siri Lab 0.2.0 Beta 3 · Build 13
+
+**ChatGPT 已选中却被标记不可用？** [核对地区、访问限制和语言](WHY.md)。Build 13 分开显示这些线索。仅有设备端模型的地区限制时，无法确定系统选择了哪个扩展。
 
 **仅供开发验证 · Apple 芯片 · macOS 27.3+ · 国行原生接入未通过**
 

@@ -9,13 +9,10 @@ enum Hardware {
         NSWritingToolsCoordinator.isWritingToolsAvailable ? .supported : .unsupported
     }
 
-    static func readPartner() -> Partner { PartnerPreferences().read() }
-
-    static func read() -> Snapshot {
-        var s = Snapshot()
-        s.partner = readPartner()
-        s.region = Region(readRegion())
-        s.protection = Protection(protectionText())
+    static func updatingProvider(_ baseline: Snapshot) -> Snapshot {
+        var s = baseline
+        s.partner = PartnerPreferences().read()
+        s.eligibility = Eligibility()
         // Only this single current-user preference. No account or location database.
         let cached = CFPreferencesCopyValue("com.apple.gms.availability.pendingOrOptedInRegion" as CFString,
                                             "com.apple.gms.availability" as CFString,
@@ -28,14 +25,25 @@ enum Hardware {
         case .unavailable(.modelNotReady): s.readiness = .pending
         default: s.readiness = .unknown
         }
+        // Prefer a complete record, without combining data from two different files.
+        var fallback: Eligibility?
         for folder in ["eligibilityd", "os_eligibility"] {
             let path = "/private/var/db/\(folder)/eligibility.plist"
             if let file = FileHandle(forReadingAtPath: path) {
                 defer { try? file.close() }
-                s.eligibility = Eligibility(try? file.read(upToCount: 2_097_153))
-                if s.eligibility.readable { break }
+                let candidate = Eligibility(try? file.read(upToCount: 2_097_153))
+                if candidate.readable { s.eligibility = candidate; break }
+                if fallback == nil && candidate != Eligibility() { fallback = candidate }
             }
         }
+        if !s.eligibility.readable, let fallback { s.eligibility = fallback }
+        return s
+    }
+
+    static func read() -> Snapshot {
+        var s = updatingProvider(Snapshot())
+        s.region = Region(readRegion())
+        s.protection = Protection(protectionText())
         inventory(&s)
         let bundle = Bundle.main.bundleURL
         s.regionAssetsOK = (try? Components.verify(bundle, scope: .region)) != nil

@@ -5,6 +5,95 @@ import AppKit
 /// build is a fatal error. It never launches or tests an installed extension.
 @main
 struct Checks {
+    @MainActor static func checkRegionalInputs(_ base: Snapshot) throws {
+        let fields = Eligibility.Input.allCases
+        func sample(_ devicePolicy: Int, _ models: Int, language: [String: Any] = [:], core: Any? = 4) throws -> Eligibility {
+            func domain(_ answer: Int, mask: Int, code: Int) -> [String: Any] {
+                var status: [String: Any] = ["UNRELATED": "never-export-this"]
+                for (index, input) in fields.enumerated() where (mask & (1 << index)) != 0 {
+                    status["OS_ELIGIBILITY_INPUT_" + input.key] = code
+                }
+                return ["os_eligibility_answer_t": answer, "status": status]
+            }
+            var plist: [String: Any] = [
+                "OS_ELIGIBILITY_DOMAIN_BEMBIDION": domain(4, mask: devicePolicy, code: 3),
+                "OS_ELIGIBILITY_DOMAIN_FOUNDATION_MODELS": domain(2, mask: models, code: 2)
+            ]
+            if let core {
+                plist["OS_ELIGIBILITY_DOMAIN_GREYMATTER"] = ["os_eligibility_answer_t": core, "status": language]
+            }
+            return Eligibility(try PropertyListSerialization.data(fromPropertyList: plist, format: .binary, options: 0))
+        }
+        var s = base
+        s.partner = Partner(selection: .chatGPT, enabled: true, chatGPT: .blocked, qwen: .notBlocked)
+        var check = Acceptance()
+        check.observed = .qwen
+        check.composer = .qwen
+        var count = 0
+        for regional in 0..<8 {
+            for model in 0..<8 {
+                s.eligibility = try sample(regional, model)
+                let expected = fields.enumerated().compactMap { index, input in
+                    ((regional | model) & (1 << index)) == 0 ? nil : input
+                }
+                precondition(s.eligibility.inputs == expected && s.eligibility.policy == .mainland)
+                precondition(s.review(check) == .serviceRegion && !s.report(check).contains("never-export-this"))
+                precondition(!s.report(check).contains("OS_ELIGIBILITY") && !s.report(check).contains("手动通过"))
+                precondition(Change.allCases.allSatisfy { !s.allows($0, observed: .qwen, composer: .qwen) })
+                count += 1
+            }
+        }
+        precondition(count == 64)
+        for malformed in [nil, "4", 4.0, true, 6] as [Any?] {
+            let partial = try sample(1, 0, core: malformed)
+            precondition(!partial.readable && partial.inputs == [.device] && partial.policy == .mainland)
+        }
+        for (device, siri, match, expected) in [
+            (3, 3, 3, Eligibility.Language.matched), (3, 3, 2, .mismatch),
+            (2, 3, 3, .device), (3, 2, 3, .siri), (2, 2, 3, .both), (3, 3, 9, .unknown)
+        ] {
+            s.eligibility = try sample(1, 1, language: [
+                "OS_ELIGIBILITY_INPUT_DEVICE_LANGUAGE": device,
+                "OS_ELIGIBILITY_INPUT_SIRI_LANGUAGE": siri,
+                "OS_ELIGIBILITY_INPUT_DEVICE_AND_SIRI_LANGUAGE_MATCH": match
+            ])
+            precondition(s.eligibility.language == expected)
+            precondition((s.review(check) == .language) == expected.needsReview)
+        }
+        let preferences: [Any?] = [nil, true, false, "false"]
+        for external in preferences {
+            for writing in preferences {
+                for managed in [true, false] {
+                    let access = Partner.Access(integrations: .init(external), writing: .init(writing), managed: managed)
+                    let qwen = Partner.Provider.qwen.rawValue
+                    let gpt = Partner.Provider.chatGPT.rawValue
+                    s.partner = Partner.parse(selection: qwen, settings: [gpt: ["unavailable": false], qwen: ["unavailable": false]],
+                                              enabled: false, restricted: false, backup: .none, access: access)
+                    let deny = external as? Bool == false || writing as? Bool == false
+                    let pause = managed || deny || external is String || writing is String
+                    precondition(s.partner.restricted == pause && access.denied == deny)
+                    precondition((s.review(check) == .restrictions) == deny)
+                    precondition(s.allows(.chooseChatGPT, observed: .qwen, composer: .qwen) == !pause)
+                }
+            }
+        }
+        s = base
+        s.partner = Partner(selection: .qwen, enabled: false, chatGPT: .notBlocked, qwen: .notBlocked)
+        let foreground = LabModel()
+        foreground.state = s
+        foreground.evidence = check
+        foreground.propose(.chooseChatGPT)
+        precondition(foreground.proposal != nil)
+        var changed = s
+        changed.eligibility = try sample(0, 0, language: ["OS_ELIGIBILITY_INPUT_DEVICE_AND_SIRI_LANGUAGE_MATCH": 2])
+        foreground.reconcileProvider(changed, after: s)
+        precondition(foreground.proposal == nil && foreground.evidence == Acceptance())
+        precondition(!changed.allows(.chooseChatGPT, observed: .qwen, composer: .qwen))
+        changed.owned = true
+        precondition(changed.allows(.remove, observed: .qwen))
+        print("PASS 64 regional inputs, partial data, 6 language states, 32 access combinations and stale consent")
+    }
+
     @MainActor static func checkSessionReload(_ domestic: Snapshot) throws {
         func eligibility(_ regional: Int?, _ model: Int?, labels: Any? = nil,
                          blocked: Bool = false, core: Int = 4) throws -> Eligibility {
@@ -24,7 +113,8 @@ struct Checks {
         let byInput = try eligibility(nil, 2, blocked: true)
         let clear = try eligibility(2, 4)
         precondition(clear.policy == .other)
-        precondition([mainland, byLabel, byInput].allSatisfy { $0.policy == .mainland })
+        precondition([mainland, byLabel].allSatisfy { $0.policy == .mainland })
+        precondition(byInput.policy == .regional && byInput.inputs == [.device])
         let unknown = try [eligibility(nil, nil), eligibility(2, nil), eligibility(nil, 4),
                            eligibility(2, 2), eligibility(2, 4, labels: "bad"), eligibility(2, 4, core: 2)]
         precondition(unknown.allSatisfy { $0.policy == .unknown })
@@ -149,6 +239,7 @@ struct Checks {
         domestic.readiness = .ineligible
         domestic.eligibility.readable = true
         try checkSessionReload(domestic)
+        try checkRegionalInputs(domestic)
         checkPartner(domestic)
         let demo = LabModel()
         demo.state = domestic

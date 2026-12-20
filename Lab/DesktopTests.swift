@@ -91,7 +91,8 @@ final class LabUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["model-limit"].waitForExistence(timeout: 4))
         let next = app.staticTexts["next-step"].firstMatch
         XCTAssertTrue(next.waitForExistence(timeout: 4))
-        XCTAssertTrue((next.label + String(describing: next.value ?? "")).contains("偏好已是 ChatGPT"))
+        let message = next.label + String(describing: next.value ?? "")
+        XCTAssertTrue(message.contains("偏好已是 ChatGPT") && message.contains("设备销售区"))
         picker.click()
         app.menuItems["只有千问"].firstMatch.click()
         let proofread = app.popUpButtons["proofread"].firstMatch

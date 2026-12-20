@@ -16,18 +16,23 @@ struct PartnerPreferences {
     }
 
     private var restricted: Bool {
-        if getuid() == 0 || getuid() != geteuid() ||
+        getuid() == 0 || getuid() != geteuid() ||
             CFPreferencesAppValueIsForced(selection, partners) ||
             CFPreferencesAppValueIsForced(entries, partners) ||
             CFPreferencesAppValueIsForced(enabled, assistant) ||
-            CFPreferencesAppValueIsForced(receipt, app) { return true }
+            CFPreferencesAppValueIsForced(receipt, app)
+    }
+
+    // A missing preference cannot rule out Screen Time or declarative MDM restrictions.
+    private var access: Partner.Access {
         let restrictions = "com.apple.applicationaccess" as CFString
-        for name in ["allowExternalIntelligenceIntegrations", "allowWritingTools"] {
-            let key = name as CFString
-            if CFPreferencesAppValueIsForced(key, restrictions) { return true }
-            if let setting = CFPreferencesCopyAppValue(key, restrictions), Partner.flag(setting) != true { return true }
-        }
-        return false
+        let external = "allowExternalIntelligenceIntegrations" as CFString
+        let writing = "allowWritingTools" as CFString
+        return Partner.Access(
+            integrations: .init(CFPreferencesCopyAppValue(external, restrictions)),
+            writing: .init(CFPreferencesCopyAppValue(writing, restrictions)),
+            managed: CFPreferencesAppValueIsForced(external, restrictions) ||
+                     CFPreferencesAppValueIsForced(writing, restrictions))
     }
 
     func read() -> Partner {
@@ -36,7 +41,7 @@ struct PartnerPreferences {
             backup = (original as? String) == Partner.Provider.qwen.rawValue ? .qwen : .invalid
         }
         return Partner.parse(selection: value(selection, partners), settings: value(entries, partners),
-                             enabled: value(enabled, assistant), restricted: restricted, backup: backup)
+                             enabled: value(enabled, assistant), restricted: restricted, backup: backup, access: access)
     }
 }
 

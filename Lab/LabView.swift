@@ -45,10 +45,23 @@ struct LabView: View {
     @State private var details = false
     private var check: Acceptance { model.evidence }
 
-    private func openSettings(privacy: Bool = false) {
-        let id = privacy ? "com.apple.settings.PrivacySecurity.extension" : "com.apple.Siri-Settings.extension"
-        guard let url = URL(string: "x-apple.systempreferences:" + id), NSWorkspace.shared.open(url) else {
-            model.notice = Notice(.warning, "请手动打开系统设置 → " + (privacy ? "隐私与安全性" : "Siri"))
+    private enum Pane: String {
+        case privacy = "com.apple.settings.PrivacySecurity.extension"
+        case siri = "com.apple.Siri-Settings.extension"
+        case language = "com.apple.Localization-Settings.extension"
+        case restrictions = "com.apple.Screen-Time-Settings.extension?path=content-and-privacy"
+        var path: String {
+            switch self {
+            case .privacy: return "隐私与安全性"
+            case .siri: return "Apple 智能与 Siri"
+            case .language: return "通用 → 语言与地区"
+            case .restrictions: return "屏幕时间 → 内容与隐私 → 智能与 Siri"
+            }
+        }
+    }
+    private func openSettings(_ pane: Pane = .siri) {
+        guard let url = URL(string: "x-apple.systempreferences:" + pane.rawValue), NSWorkspace.shared.open(url) else {
+            model.notice = Notice(.warning, "请手动打开系统设置 → " + pane.path)
             return
         }
     }
@@ -165,6 +178,8 @@ struct LabView: View {
                     GridRow { Text("本机组件"); Text(s.ownershipLabel) }
                     GridRow { Text("包内校验"); Text("区码 \(s.regionAssetsOK ? "通过" : "异常") · 定位 \(s.locationAssetsOK ? "通过" : "异常")") }
                     GridRow { Text("系统资格线索"); Text(s.eligibility.hint) }
+                    GridRow { Text("语言线索"); Text(s.eligibility.language.rawValue) }
+                    GridRow { Text("访问限制"); Text(s.partner.access.summary).fixedSize(horizontal: false, vertical: true) }
                     GridRow { Text("扩展地区线索"); Text(s.providerHint).fixedSize(horizontal: false, vertical: true) }
                     GridRow { Text("系统扩展记录"); Text(s.partner.summary).fixedSize(horizontal: false, vertical: true) }
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
@@ -208,6 +223,16 @@ struct LabView: View {
                     .frame(maxWidth: .infinity, alignment: .leading).padding(11)
                     .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 9))
                     .accessibilityIdentifier("next-step")
+            }
+            switch s.review(check) {
+            case .restrictions:
+                Button("查看屏幕时间限制") { openSettings(.restrictions) }
+            case .language:
+                Button("打开语言与地区") { openSettings(.language) }
+            case .serviceRegion:
+                Link("核对 ChatGPT 支持地区", destination: URL(string: "https://help.openai.com/en/articles/7947663-chatgpt-supported-countries")!)
+                    .accessibilityIdentifier("supported-regions")
+            case nil: EmptyView()
             }
         }.card()
     }
@@ -286,7 +311,7 @@ struct LabView: View {
             HStack {
                 Label("系统实验", systemImage: "exclamationmark.triangle.fill").symbolRenderingMode(.multicolor).font(.headline)
                 Spacer()
-                Button("隐私与安全性") { openSettings(privacy: true) }
+                Button("隐私与安全性") { openSettings(.privacy) }
             }
             Text("第三方内核扩展需要降低启动安全性，可能影响启动、系统更新和 iPhone / iPad 应用。请先备份。")
                 .fixedSize(horizontal: false, vertical: true)

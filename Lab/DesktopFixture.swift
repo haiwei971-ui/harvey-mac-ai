@@ -18,7 +18,7 @@ private final class DesktopPartner: PartnerStore {
 
 enum Hardware {
     @MainActor static func writingSupport() -> WritingSupport { .supported }
-    static func readPartner() -> Partner { read().partner }
+    static func updatingProvider(_ baseline: Snapshot) -> Snapshot { read() }
 
     static func read() -> Snapshot {
         var snapshot = Snapshot()
@@ -33,6 +33,7 @@ enum Hardware {
             snapshot.protection = .standard
             snapshot.eligibility.readable = true
             snapshot.eligibility.policy = .mainland
+            snapshot.eligibility.inputs = [.device]
             snapshot.sessionRegion = .mainland
             snapshot.partner = Partner(selection: .chatGPT, enabled: true, chatGPT: .blocked, qwen: .notBlocked)
         }
