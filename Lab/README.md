@@ -1,10 +1,14 @@
 # Harvey Siri Lab 0.2.0 Beta 3
 
-[版本说明与真机验收单](BETA.md) · [随包说明](BetaNotes.txt)
+[连接 ChatGPT 与 OpenAI API](CONNECT.md) · [版本说明与真机验收单](BETA.md) · [随包说明](BetaNotes.txt)
 
 **Build 9 · 独立测试版 · Apple 芯片 · macOS 27.3 或更新系统 · 本版尚未完成国行实机验收。** 此目录只用于实验分支。请先阅读本文再决定是否继续。日常使用的 [Harvey Mac AI](https://github.com/haiwei971-ui/harvey-mac-ai/tree/main) 不含这些系统组件，二者不能相互替换。
 
 目标是使用「系统设置 → Siri → 扩展」里的 ChatGPT，并由系统提供 Siri 问答与写作工具。打开本应用只做本地检测，不会读取 Harvey Mac AI 的密钥。参考 [原文](https://x.com/xiaoyuboi/status/2133488639237869852) 和 [MacOverseas](https://github.com/yushu-ing/MacOverseas/tree/d974b6f1a4601fafa8be11a945a70cf7a9072f7d)。
+
+## 只显示千问时如何提问和写作
+
+直接点右上角的「提问与写作」。用自己检查过的 ChatGPT 快捷指令或单独计费的 OpenAI API，通过 Siri 动作及系统服务使用。完整设置见 [连接指南](CONNECT.md)。该功能和下方的系统实验相互独立，无需安装系统组件或调整 SIP。只有实际在系统设置中出现 ChatGPT，才走系统扩展的配置流程。
 
 ## 只有千问时怎么读报告
 
@@ -20,7 +24,7 @@
 
 保留此版本安装包和备份。若定位曾经更改，先点「恢复定位与国家码」，核对结果。缓存缺失或写回校验失败时，程序会保留备份。请勿手动删除。再点「卸载区码组件与启动项」，重启后复查区码和组件文件。最后在恢复环境中恢复原有 SIP 与启动安全策略。参见 [Apple 的启动磁盘安全设置](https://support.apple.com/zh-cn/guide/mac-help/mchl768f7291/27/mac/27)。如果卸载或还原失败，保留备份和错误信息，停止继续更改或升级。删除应用不会撤销系统改动。
 
-## 使用流程
+## 安装和系统扩展验收
 
 1. 在 [独立构建记录](https://github.com/haiwei971-ui/harvey-mac-ai/actions/workflows/siri-lab.yml?query=branch%3Aexperimental%2Fsiri-lab) 选择通过的提交。下载名为 HarveySiriLab-0.2.0-beta.3-arm64 的构建产物，勿选界面测试截图，先在解压后的目录执行下面的校验命令，看到 OK 才继续。应用只有临时签名，未经 Apple 公证。若 macOS 拒绝运行，请停止并核对来源，勿全局停用安全检查。
 2. 解压内层 ZIP，打开 **Harvey Siri Lab.app**。先点「打开 Siri 设置」，选择系统显示的实际状态。若可设置 ChatGPT，直接按系统提示启用，无需实验组件。灰色时先检查资源下载与屏幕使用时间。

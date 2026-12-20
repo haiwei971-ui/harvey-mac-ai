@@ -11,9 +11,9 @@ struct SendReview: Identifiable {
 @MainActor
 final class GPTWorkspace: NSObject, ObservableObject, NSWindowDelegate {
     @Published private(set) var route: GPTRoute? = GPTRoute.current
-    @Published var selection = GPTTask.ask
-    @Published var input = ""
-    @Published var requirements = ""
+    @Published var selection = GPTTask.ask { didSet { if oldValue != selection { invalidateAnswer() } } }
+    @Published var input = "" { didSet { if oldValue != input { invalidateAnswer() } } }
+    @Published var requirements = "" { didSet { if oldValue != requirements { invalidateAnswer() } } }
     @Published var secret = ""
     @Published var review: SendReview?
     @Published private(set) var answer = ""
@@ -25,6 +25,13 @@ final class GPTWorkspace: NSObject, ObservableObject, NSWindowDelegate {
     private var operation: UUID?
     private var canClose = true
     var occupied: Bool { working || review != nil || !input.isEmpty || !requirements.isEmpty || !answer.isEmpty || !secret.isEmpty }
+
+    private func invalidateAnswer() {
+        if !answer.isEmpty {
+            answer = ""
+            status = "原文或任务已变更，已清除旧回答。"
+        }
+    }
 
     func open() {
         if window == nil {

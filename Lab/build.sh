@@ -69,12 +69,15 @@ for f in "$bin" "$helper"; do
 done
 if [[ "${GITHUB_ACTIONS:-}" = true && "${RUNNER_ENVIRONMENT:-}" = github-hosted ]]; then
   # Never call the real mutation adapter on CI. Probe a disposable copy.
+  /usr/bin/shortcuts list --help 2>&1 | grep -- '--show-identifiers'
+  /usr/bin/shortcuts run --help 2>&1 | grep -- '--output-type'
   xcrun swiftc -D LAB_TEST -swift-version 5 -parse-as-library "${files[@]}" Lab/Check.swift Lab/GPTChecks.swift -o "$work/check"
   xcrun swiftc -swift-version 5 -parse-as-library "$prepared/LocationCore.swift" Lab/RecoveryCheck.swift -o "$work/recovery"
   "$work/recovery"
   ditto "$app" "$work/fixture.app"
   "$work/check" "$work/fixture.app" --window | tee "$work/check.log"
   grep -q "^PASS four Services preview only" "$work/check.log"
+  grep -q "^PASS real AppIntent rejects unbound" "$work/check.log"
   grep -q '^PASS mainland 27.3 no writes' "$work/check.log"
   grep -q '^PASS read-only host window' "$work/check.log"
 fi
@@ -95,10 +98,10 @@ if python3 -c 'import platform,sys; sys.exit(tuple(map(int,platform.mac_ver()[0]
 else
   echo "SKIP packaged runtime on older host. No device validation."
 fi
-cp Lab/BetaNotes.txt "$work/BetaNotes.txt"
+cp Lab/BetaNotes.txt Lab/CONNECT.md "$work/"
 cd "$work"
 shasum -a 256 "$bin" "$helper"
-shasum -a 256 "$archive" BetaNotes.txt | tee SHA256SUMS
+shasum -a 256 "$archive" BetaNotes.txt CONNECT.md | tee SHA256SUMS
 shasum -a 256 -c SHA256SUMS
-cp "$archive" BetaNotes.txt SHA256SUMS "$dist/"
+cp "$archive" BetaNotes.txt CONNECT.md SHA256SUMS "$dist/"
 echo "PASS lab signature, arm64, deployment, archive and extracted copy"

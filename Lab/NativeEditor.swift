@@ -72,7 +72,7 @@ final class NativeEditor: NSObject, NSWindowDelegate {
         guard let textView else { return }
         panel?.makeFirstResponder(textView)
         // Standard action documented for NSToolbarItem.Identifier.writingToolsItemIdentifier.
-        if !NSApp.sendAction(NSSelectorFromString("showWritingTools:"), to: textView, from: nil) {
+        if !NSApp.sendAction(NSSelectorFromString("showWritingTools:"), to: nil, from: nil) {
             status?.stringValue = "系统未响应。请右键选中文字，查看「写作工具 → 显示写作工具」。"
         }
     }

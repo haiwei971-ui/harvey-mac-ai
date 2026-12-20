@@ -74,7 +74,8 @@ if lab:
     if manifest.is_file():
         for suite in json.loads(manifest.read_text()):
             for entry in suite.get("attachments", []):
-                for name in ("start", "review", "acceptance", "mainland", "workspace"):
+                for name in ("start", "review", "acceptance", "mainland", "workspace",
+                             "finderAfterClose", "finderAfterQuit"):
                     if entry.get("suggestedHumanReadableName", "").startswith("HarveyLab-" + name):
                         source = attachments / Path(entry["exportedFileName"]).name
                         if source.read_bytes().startswith(bytes.fromhex("89504e470d0a1a0a")):

@@ -4,7 +4,7 @@ import Darwin
 enum GPTShortcut {
     static let name = "Harvey ChatGPT"
     static func resolve(_ listing: String) throws -> UUID {
-        let matches = listing.split(whereSeparator: \.isNewline).filter { $0.hasPrefix(name + " (") && $0.hasSuffix(")") }
+        let matches = listing.split(whereSeparator: \.isNewline).filter { $0.hasPrefix(name + " (") && $0.hasSuffix(")") && $0.count == name.count + 39 }
         guard matches.count <= 1 else { throw GPTProblem.duplicate }
         guard let line = matches.first,
               let id = UUID(uuidString: String(line.dropFirst(name.count + 2).dropLast())) else { throw GPTProblem.missing }

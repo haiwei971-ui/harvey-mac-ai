@@ -45,6 +45,7 @@ jobs:
           path: |
             dist/HarveySiriLab-0.2.0-beta.3-arm64.zip
             dist/BetaNotes.txt
+            dist/CONNECT.md
             dist/SHA256SUMS
           if-no-files-found: error
           retention-days: 30

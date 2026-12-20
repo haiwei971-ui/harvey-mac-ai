@@ -11,6 +11,10 @@ Apple 芯片  ·  macOS 27.3 及以上  ·  仅供小范围测试
 6. 在备忘录打开 Writing Tools → Show Writing Tools → Compose…，按面板顶部的名称填写「创作入口」。无需发送文字。Compose with Qwen 对应千问。
 7. 若系统已开启 ChatGPT，分别在 Siri 和备忘录的系统写作工具中测试虚构问题，核对来源。Harvey 不会读取屏幕，两项结果均为手动确认。
 
+Beta 3 独立功能
+
+点右上角「提问与写作」（⌘2），按同包 CONNECT.md 连接自己检查过的 ChatGPT 快捷指令，或单独计费的 OpenAI API。先用虚构文本测试。右键选 Services → Harvey GPT，或在快捷指令中搜索 Ask Harvey GPT。请保留原有系统保护。此功能不会更改系统自带的千问入口，不能作为系统扩展已接入 ChatGPT 的证据。临时签名可能影响 Siri 动作注册。关闭窗口会清空该窗口的草稿和结果。
+
 风险与限制
 
 当前未完成国行 Mac 真机验收。Apple 智能、ChatGPT、账户和地区条件各自独立，无法承诺系统会提供 ChatGPT。若电脑仍有卡顿或拖动异常，请停止测试。

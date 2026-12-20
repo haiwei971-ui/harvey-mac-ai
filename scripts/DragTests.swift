@@ -64,11 +64,20 @@ final class DragTests: XCTestCase {
         print("Finder fixture from \(source.frame) to \(dest.frame)")
         let start = source.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
         let end = dest.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
-        start.click(forDuration: 0.5, thenDragTo: end)
+        // Leave time for Finder to recognize the folder before releasing.
+        // Still perform exactly one gesture and check the real file move.
+        XCTAssertTrue(source.isHittable && dest.isHittable)
+        start.click(forDuration: 0.4, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.35)
         let moved = target.appendingPathComponent(name + ".txt")
         let deadline = Date().addingTimeInterval(6)
         while !fm.fileExists(atPath: moved.path) && Date() < deadline {
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        }
+        if !fm.fileExists(atPath: moved.path) {
+            let screenshot = XCTAttachment(screenshot: files.screenshot())
+            screenshot.name = "HarveyLab-finder" + name
+            screenshot.lifetime = .keepAlways
+            add(screenshot)
         }
         XCTAssertFalse(fm.fileExists(atPath: folder.appendingPathComponent(name + ".txt").path))
         XCTAssertEqual(try Data(contentsOf: moved), Data(name.utf8))

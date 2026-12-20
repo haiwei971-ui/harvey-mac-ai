@@ -1,5 +1,6 @@
 import Foundation
 import AppKit
+import AppIntents
 
 private final class MockCompletion: URLProtocol {
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -7,6 +8,10 @@ private final class MockCompletion: URLProtocol {
     override func startLoading() {
         precondition(request.url?.absoluteString == "https://api.openai.com/v1/chat/completions")
         let status = Int(request.value(forHTTPHeaderField: "X-Fixture-Status") ?? "200")!
+        if status == 0 {
+            client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
+            return
+        }
         let body = status == 200 ? #"{"choices":[{"message":{"content":"fixture response"}}]}"# : "private failure body"
         let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1", headerFields: nil)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
@@ -18,6 +23,12 @@ private final class MockCompletion: URLProtocol {
 
 enum GPTChecks {
     @MainActor static func run(_ delegate: LabDelegate) async throws {
+        guard GPTRoute.current == nil else { fatalError("Fixture must be unbound") }
+        var action = AskHarveyGPT()
+        action.question = "fixture only"
+        do { _ = try await action.perform(); fatalError("Unbound intent accepted") }
+        catch GPTProblem.unbound {}
+        print("PASS real AppIntent rejects unbound input before confirmation")
         let text = "hello · 你好 🧪\n' $1 `test`"
         let other = UUID(), id = UUID()
         let target = GPTRoute.shortcut(id)
@@ -26,6 +37,8 @@ enum GPTChecks {
         let row = "Harvey ChatGPT (\(id.uuidString))"
         let parsed = try GPTShortcut.resolve("Other (\(other.uuidString))\n" + row)
         precondition(parsed == id)
+        do { _ = try GPTShortcut.resolve("Harvey ChatGPT (copy) (\(id.uuidString))"); fatalError("wrong name accepted") }
+        catch GPTProblem.missing {}
         do { _ = try GPTShortcut.resolve(row + "\n" + row); fatalError("duplicate accepted") }
         catch GPTProblem.duplicate {}
         do { _ = try GPTShortcut.arguments(for: id, matching: other); fatalError("changed ID accepted") }
@@ -62,10 +75,10 @@ enum GPTChecks {
         config.protocolClasses = [MockCompletion.self]
         let reply = try await GPTAPI.send(req, config: config)
         precondition(reply == "fixture response")
-        for status in [302,401,429,500] {
+        for status in [0,302,401,429,500] {
             req.setValue(String(status), forHTTPHeaderField: "X-Fixture-Status")
             do { _ = try await GPTAPI.send(req, config: config); fatalError("error accepted") }
-            catch let e as GPTProblem { precondition(e == .status(status) && !e.localizedDescription.contains("private")) }
+            catch let e as GPTProblem { precondition(e == (status == 0 ? .network : .status(status)) && !e.localizedDescription.contains("private")) }
         }
         do { _ = try GPTAPI.parse(Data("{}".utf8)); fatalError("bad JSON accepted") } catch GPTProblem.empty {}
         do { _ = try GPTAPI.parse(Data(count: GPTAPI.limit+1)); fatalError("large response accepted") } catch GPTProblem.tooLarge {}

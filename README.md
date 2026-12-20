@@ -1,8 +1,8 @@
 # Harvey Siri Lab 0.2.0 Beta 3 · Build 9
 
-[版本说明与真机验收单](Lab/BETA.md) · [使用说明](Lab/README.md)
+[Beta 3 连接指南](Lab/CONNECT.md) · [真机验收单](Lab/BETA.md) · [还原说明](Lab/README.md) · [独立构建记录](https://github.com/haiwei971-ui/harvey-mac-ai/actions/workflows/siri-lab.yml?query=branch%3Aexperimental%2Fsiri-lab)
 
-本分支的目标是在国行 Mac 的系统 Siri 中启用 ChatGPT。小范围测试候选仅面向 Apple 芯片和 macOS 27.3+，**尚未完成国行真机验收**。涉及第三方内核扩展和启动安全性，请先看 [风险、使用和还原说明](Lab/README.md)。[独立构建记录](https://github.com/haiwei971-ui/harvey-mac-ai/actions/workflows/siri-lab.yml?query=branch%3Aexperimental%2Fsiri-lab)
+**Apple 芯片 · macOS 27.3+ · 内测构建**。国行 Mac 仅显示千问时，可用 Harvey 的 Siri 动作和右键服务调用已审核的 ChatGPT 快捷指令或 OpenAI API，无需更改系统保护。系统的 ChatGPT 扩展仍由 macOS 提供。Harvey 不替换 Compose with Qwen。请区分独立功能和系统验收，二者均待真机验证。旧版系统实验涉及第三方内核组件，与新功能无关。
 
 ---
 

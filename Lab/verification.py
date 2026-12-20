@@ -27,16 +27,24 @@ def verify(app):
             raise ValueError("Not an input-only text service")
     if b"harveyWrite:userData:error:" not in (c/"MacOS/HarveySiriLab").read_bytes():
         raise ValueError("Missing service handler")
-    if b"AskHarveyGPT" not in (resources / "Metadata.appintents/extract.actionsdata").read_bytes():
-        raise ValueError("No compiled Siri action")
+    metadata = json.loads((resources / "Metadata.appintents/extract.actionsdata").read_bytes())
+    intent = metadata["actions"].get("AskHarveyGPT", {})
+    if (not intent.get("isDiscoverable") or not intent.get("isAuthPolExplicit")
+            or not intent.get("outputType") or [p["name"] for p in intent.get("parameters", [])] != ["question"]):
+        raise ValueError("Missing Siri action, question, output or authentication")
+    phrases = {phrase["key"] for item in metadata["autoShortcuts"]
+               if item["actionIdentifier"] == "AskHarveyGPT" for phrase in item["phraseTemplates"]}
+    if phrases != {"Ask ${applicationName}"}:
+        raise ValueError("No Siri invocation phrase")
     for language in ("en", "zh-Hans"):
         folder = resources / (language + ".lproj")
         labels = plistlib.loads((folder/"ServicesMenu.strings").read_bytes())
         if set(labels) != {s["NSMenuItem"]["default"] for s in services}:
             raise ValueError("Incomplete service labels")
-        for table in ("Localizable", "AppShortcuts"):
-            if not plistlib.loads((folder/(table + ".strings")).read_bytes()):
-                raise ValueError("No localized shortcut")
+        shortcuts = plistlib.loads((folder / "AppShortcuts.strings").read_bytes())
+        localized = plistlib.loads((folder / "Localizable.strings").read_bytes())
+        if not phrases <= set(shortcuts) or not {"Ask Harvey GPT", "Question", "What would you like to ask?"} <= set(localized):
+            raise ValueError("Incomplete localized shortcut")
     print("PASS AskHarveyGPT metadata, four input-only Services and two languages")
     icons = (c / "Resources/HarveyLab.icns").read_bytes()
     if icons[:4] != b"icns" or struct.unpack(">I", icons[4:8])[0] != len(icons):
