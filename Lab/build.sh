@@ -35,6 +35,7 @@ for f in "$bin" "$helper"; do
   xcrun vtool -show-build "$f" | grep -Eq 'minos 27\.3$'
 done
 if [[ "${GITHUB_ACTIONS:-}" = true && "${RUNNER_ENVIRONMENT:-}" = github-hosted ]]; then
+  python3 Lab/public_sdk.py
   # Never call the real mutation adapter on CI. Probe a disposable copy.
   xcrun swiftc -D LAB_TEST -swift-version 5 -parse-as-library "${files[@]}" Lab/Check.swift Lab/PartnerCheck.swift -o "$work/check"
   xcrun swiftc -swift-version 5 -parse-as-library "$prepared/LocationCore.swift" Lab/RecoveryCheck.swift -o "$work/recovery"
@@ -42,9 +43,9 @@ if [[ "${GITHUB_ACTIONS:-}" = true && "${RUNNER_ENVIRONMENT:-}" = github-hosted 
   ditto "$app" "$work/fixture.app"
   "$work/check" "$work/fixture.app" --window | tee "$work/check.log"
   grep -q '^PASS mainland 27.3 no writes' "$work/check.log"
-  grep -q '^PASS 120 native cases' "$work/check.log"
-  grep -q '^PASS 900 policy/cache/UI cases' "$work/check.log"
-  grep -q '^PASS 1620 native selection gates' "$work/check.log"
+  grep -q '^PASS 144 native cases' "$work/check.log"
+  grep -q '^PASS 4320 policy/cache/UI cases' "$work/check.log"
+  grep -q '^PASS 1944 native selection gates' "$work/check.log"
   grep -q '^PASS 8 structured provider states' "$work/check.log"
   grep -q '^PASS CH/A blocked ChatGPT' "$work/check.log"
   grep -q '^PASS 64 regional inputs' "$work/check.log"
@@ -52,7 +53,7 @@ if [[ "${GITHUB_ACTIONS:-}" = true && "${RUNNER_ENVIRONMENT:-}" = github-hosted 
 fi
 mkdir -p dist
 python3 Lab/verification.py "$app"
-archive="HarveySiriLab-0.2.0-beta.3-build.13-arm64.zip"
+archive="HarveySiriLab-0.2.0-beta.3-build.14-arm64.zip"
 ditto -c -k --keepParent "$app" "$work/$archive"
 ditto -x -k "$work/$archive" "$work/out"
 copy="$work/out/Harvey Siri Lab.app"

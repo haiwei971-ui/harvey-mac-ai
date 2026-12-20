@@ -33,10 +33,15 @@ struct Checks {
         for regional in 0..<8 {
             for model in 0..<8 {
                 s.eligibility = try sample(regional, model)
-                let expected = fields.enumerated().compactMap { index, input in
-                    ((regional | model) & (1 << index)) == 0 ? nil : input
+                func expected(_ mask: Int) -> [Eligibility.Input] {
+                    fields.enumerated().compactMap { index, input in
+                        (mask & (1 << index)) == 0 ? nil : input
+                    }
                 }
-                precondition(s.eligibility.inputs == expected && s.eligibility.policy == .mainland)
+                precondition(s.eligibility.policy == .mainland)
+                precondition(s.eligibility.policyInputs == expected(regional) && s.eligibility.modelInputs == expected(model))
+                precondition(s.regionExplanation.contains("与 CH/A 一致") == (regional & 1 != 0))
+                precondition(s.regionExplanation.contains("仅设备端模型") == (regional & 1 == 0 && model & 1 != 0))
                 precondition(s.review(check) == .serviceRegion && !s.report(check).contains("never-export-this"))
                 precondition(!s.report(check).contains("OS_ELIGIBILITY") && !s.report(check).contains("手动通过"))
                 precondition(Change.allCases.allSatisfy { !s.allows($0, observed: .qwen, composer: .qwen) })
@@ -46,7 +51,7 @@ struct Checks {
         precondition(count == 64)
         for malformed in [nil, "4", 4.0, true, 6] as [Any?] {
             let partial = try sample(1, 0, core: malformed)
-            precondition(!partial.readable && partial.inputs == [.device] && partial.policy == .mainland)
+            precondition(!partial.readable && partial.policyInputs == [.device] && partial.policy == .mainland)
         }
         for (device, siri, match, expected) in [
             (3, 3, 3, Eligibility.Language.matched), (3, 3, 2, .mismatch),
@@ -60,6 +65,9 @@ struct Checks {
             precondition(s.eligibility.language == expected)
             precondition((s.review(check) == .language) == expected.needsReview)
         }
+        s.partner = Partner(selection: .qwen, enabled: false, chatGPT: .notBlocked, qwen: .notBlocked)
+        precondition(!s.allows(.chooseChatGPT, observed: .qwen, composer: .qwen))
+        s = base
         let preferences: [Any?] = [nil, true, false, "false"]
         for external in preferences {
             for writing in preferences {
@@ -114,7 +122,7 @@ struct Checks {
         let clear = try eligibility(2, 4)
         precondition(clear.policy == .other)
         precondition([mainland, byLabel].allSatisfy { $0.policy == .mainland })
-        precondition(byInput.policy == .regional && byInput.inputs == [.device])
+        precondition(byInput.policy == .regional && byInput.modelInputs == [.device] && byInput.policyInputs.isEmpty)
         let unknown = try [eligibility(nil, nil), eligibility(2, nil), eligibility(nil, 4),
                            eligibility(2, 2), eligibility(2, 4, labels: "bad"), eligibility(2, 4, core: 2)]
         precondition(unknown.allSatisfy { $0.policy == .unknown })
@@ -123,6 +131,7 @@ struct Checks {
         var s = domestic
         s.sessionRegion = SessionRegion("CN")
         s.eligibility = clear
+        s.region = .us
         precondition(!s.allows(.reloadSession, observed: .qwen)) // deviceNotEligible
         s.readiness = .ready
         let stale = s
@@ -131,18 +140,21 @@ struct Checks {
             for cache in [SessionRegion.mainland, .unknown, .other] {
                 s.eligibility = data
                 s.sessionRegion = cache
-                for observation in Observation.allCases {
-                    for composer in ComposeProvider.allCases {
-                        let qwenUI = (observation == .qwen && composer != .chatGPT) ||
-                            (observation == .enabled && composer == .qwen)
-                        let expected = data == clear && cache == .mainland && qwenUI
-                        precondition(s.allows(.reloadSession, observed: observation, composer: composer) == expected)
-                        count += 1
+                for region in [Region.mainland, .unknown, .us, .other] {
+                    s.region = region
+                    for observation in Observation.allCases {
+                        for composer in ComposeProvider.allCases {
+                            let qwenUI = (observation == .qwen && composer != .chatGPT && composer != .writeWithSiri) ||
+                                (observation == .enabled && composer == .qwen)
+                            let expected = data == clear && cache == .mainland && (region == .us || region == .other) && qwenUI
+                            precondition(s.allows(.reloadSession, observed: observation, composer: composer) == expected)
+                            count += 1
+                        }
                     }
                 }
             }
         }
-        precondition(count == 900)
+        precondition(count == 4320)
         s = stale
         s.protection = .limited
         precondition(!s.offersExperiment(.qwen))
@@ -175,9 +187,22 @@ struct Checks {
         let notice = Notice(.info, "")
         precondition(notice.verified(after: .reloadSession, snapshot: stale).kind == .warning)
         precondition(notice.verified(after: .reloadSession, snapshot: model.state!).text.contains("尚未验证"))
+        var incomplete = stale
+        incomplete.sessionRegion = .unknown
+        precondition(notice.verified(after: .reloadSession, snapshot: incomplete).kind == .warning)
+        incomplete.sessionRegion = .other
+        incomplete.partner.chatGPT = .blocked
+        precondition(notice.verified(after: .reloadSession, snapshot: incomplete).kind == .warning)
+        model.state = stale
+        model.propose(.reloadSession)
+        precondition(model.proposal != nil)
+        var changed = stale
+        changed.region = .mainland
+        model.reconcileProvider(changed, after: stale)
+        precondition(model.proposal == nil && model.state == changed && model.evidence == Acceptance())
         let report = stale.report(model.evidence)
         precondition(report.contains("缓存仍指向大陆") && !report.contains("手动通过") && !report.contains("BEMBIDION"))
-        print("PASS 900 policy/cache/UI cases, recovery and stale session consent")
+        print("PASS 4320 policy/cache/UI cases, recovery and stale session consent")
     }
 
     @MainActor static func main() throws {
@@ -225,6 +250,7 @@ struct Checks {
         precondition(Protection("System Integrity Protection status: unknown (Custom Configuration).\nKext Signing: disabled\nFilesystem Protections: disabled") == .unsafe)
         precondition(Protection("System Integrity Protection status: disabled.") == .unsafe)
         precondition(Protection("") == .unknown && Region("ch/a\0junk") == .mainland && Region(nil) == .unknown)
+        precondition(Region("unknown") == .unknown && Region("??/A") == .unknown && Region("J/A") == .other)
         precondition(Protection("Kext Signing: disabled") == .unknown)
         var state = Snapshot()
         state.regionAssetsOK = true
@@ -310,16 +336,19 @@ struct Checks {
                         if observation == .qwen && provider == .qwen {
                             precondition(step.verdict == .bothQwen && actual.contains("Siri 和创作均显示千问"))
                         }
-                        if observation == .enabled && provider == .qwen {
+                        if observation == .enabled && (provider == .qwen || provider == .writeWithSiri) {
                             precondition(step.verdict == .composeMissing)
+                        }
+                        if observation == .enabled && provider == .unchecked {
+                            precondition(step.verdict == .composePending)
                         }
                         cases += 1
                     }
                 }
             }
         }
-        precondition(cases == 120)
-        print("PASS 120 native cases require both OS providers and both real-result attestations")
+        precondition(cases == 144)
+        print("PASS 144 native cases require both OS providers and both real-result attestations")
         print("PASS Compose labels cannot verify ChatGPT, provider changes clear previous writing results")
         precondition(state.allows(.install, observed: .qwen))
         for observed in [Observation.unchecked, .available, .enabled, .pending] {

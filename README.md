@@ -1,6 +1,6 @@
-# Harvey Siri Lab 0.2.0 Beta 3 · Build 13
+# Harvey Siri Lab 0.2.0 Beta 3 · Build 14
 
-**ChatGPT 已选中却被标记不可用？** [核对地区、访问限制和语言](Lab/WHY.md)。Build 13 分开显示这些线索。仅有设备端模型的地区限制时，无法确定系统选择了哪个扩展。
+**ChatGPT 已选中却被标记不可用？** [核对地区、访问限制和语言](Lab/WHY.md)。Build 14 分开显示地区策略和设备端模型各自报告的销售区信号。自动检查无法确认两个系统入口已接入 ChatGPT。
 
 **原生接入尚未实现，暂不发布安装包。** 本分支只认可国行 Apple 芯片 Mac（macOS 27.3+）上由系统直接提供的 ChatGPT。系统设置必须能启用 ChatGPT 扩展，备忘录的系统创作框必须显示 Compose with ChatGPT，且两个入口都要返回真实结果。
 

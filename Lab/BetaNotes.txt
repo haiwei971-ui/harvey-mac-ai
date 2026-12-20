@@ -1,7 +1,7 @@
-Harvey Siri Lab 0.2.0 Beta 3  ·  Build 13
+Harvey Siri Lab 0.2.0 Beta 3  ·  Build 14
 Apple 芯片  ·  macOS 27.3 及以上  ·  仅供开发验证，原生接入未通过
 
-Build 13 分开核对语言、智能扩展、写作工具和地区线索。设置变化后切回应用会复查。未读到限制不能证明已允许。系统支持地区及分步核对见 WHY.md。
+Build 14 分开显示地区策略和设备端模型的销售区信号。CH/A 或未知区码不提供缓存刷新。系统写作验收可直接打开备忘录。Write with Siri 面板无法证明 Compose with ChatGPT 可用。
 
 首次运行
 

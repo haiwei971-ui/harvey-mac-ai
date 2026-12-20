@@ -91,17 +91,25 @@ def check_probe():
                                           fmt=plistlib.FMT_BINARY))
 
         write(first, BEMBIDION=domain(4, DEVICE_REGION_CODE=3, UNKNOWN="never-export-this"))
-        if evaluate(fixture) != "资格线索 · 存在大陆策略信号 · 设备销售区 · 语言未确认":
+        if evaluate(fixture) != "资格线索 · 存在大陆策略信号 · 地区策略输入 设备销售区 · 语言未确认":
             raise ValueError("Missing core masked regional input")
         write(second, GREYMATTER=domain(4, DEVICE_AND_SIRI_LANGUAGE_MATCH=2),
               FOUNDATION_MODELS=domain(2, COUNTRY_BILLING=2, COUNTRY_LOCATION=2))
-        if evaluate(fixture) != "资格线索 · 仅设备端模型有地区限制线索 · 账单地区、所在地 · 语言不匹配":
+        if evaluate(fixture) != "资格线索 · 仅设备端模型有地区限制线索 · 设备端模型输入 账单地区、所在地 · 语言不匹配":
             raise ValueError("Mixed snapshots or misidentified provider")
         write(first, GREYMATTER=domain(4, DEVICE_LANGUAGE=3, SIRI_LANGUAGE=3, DEVICE_AND_SIRI_LANGUAGE_MATCH=3),
               BEMBIDION=domain("4", DEVICE_REGION_CODE=3), AI_LABELING=domain(False))
         if evaluate(fixture) != "资格线索 · 大陆策略未确认 · 未确认具体地区因素 · 语言匹配":
             raise ValueError("Malformed policy data misclassified")
-        print("PASS read-only regional probe, 4 binary plist and fallback cases")
+        write(first, GREYMATTER=domain(4), AI_LABELING=domain(4),
+              FOUNDATION_MODELS=domain(2, DEVICE_REGION_CODE=2))
+        if evaluate(fixture) != "资格线索 · 存在大陆策略信号 · 设备端模型输入 设备销售区 · 语言未确认":
+            raise ValueError("Model-only input incorrectly attributed to regional policy")
+        write(first, GREYMATTER=domain(4), BEMBIDION=domain(4, DEVICE_REGION_CODE=3),
+              FOUNDATION_MODELS=domain(2, DEVICE_REGION_CODE=2, COUNTRY_BILLING=2))
+        if evaluate(fixture) != "资格线索 · 存在大陆策略信号 · 地区策略输入 设备销售区 · 设备端模型输入 设备销售区、账单地区 · 语言未确认":
+            raise ValueError("Independent regional evidence was merged")
+        print("PASS read-only regional probe, 6 binary plist and fallback cases")
 
 if __name__ == "__main__":
     check_probe()

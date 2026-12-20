@@ -84,7 +84,7 @@ extension Checks {
                 }
             }
         }
-        precondition(count == 1620 && allowed == 1)
+        precondition(count == 1944 && allowed == 1)
         var evidence = Acceptance()
         evidence.observed = .qwen
         evidence.composer = .qwen
@@ -183,6 +183,6 @@ extension Checks {
         conflict.ignoreSelect = false
         conflict.refuseCleanup = true
         precondition(act(.restorePartner, conflict).kind == .warning && conflict.state.backup == .qwen)
-        print("PASS 1620 native selection gates, stale ChatGPT, consent, backup, conflict and rollback")
+        print("PASS 1944 native selection gates, stale ChatGPT, consent, backup, conflict and rollback")
     }
 }

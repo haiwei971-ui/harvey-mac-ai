@@ -33,7 +33,7 @@ enum Hardware {
             snapshot.protection = .standard
             snapshot.eligibility.readable = true
             snapshot.eligibility.policy = .mainland
-            snapshot.eligibility.inputs = [.device]
+            snapshot.eligibility.policyInputs = [.device]
             snapshot.sessionRegion = .mainland
             snapshot.partner = Partner(selection: .chatGPT, enabled: true, chatGPT: .blocked, qwen: .notBlocked)
         }
@@ -43,6 +43,7 @@ enum Hardware {
             snapshot.partner = DesktopPartner.shared.read()
         }
         if CommandLine.arguments.contains("--cache-mismatch") {
+            snapshot.region = .us
             snapshot.protection = .standard
             snapshot.eligibility.readable = true
             snapshot.eligibility.policy = .other

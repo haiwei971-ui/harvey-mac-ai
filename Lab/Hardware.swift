@@ -11,6 +11,7 @@ enum Hardware {
 
     static func updatingProvider(_ baseline: Snapshot) -> Snapshot {
         var s = baseline
+        s.region = Region(readRegion())
         s.partner = PartnerPreferences().read()
         s.eligibility = Eligibility()
         // Only this single current-user preference. No account or location database.
@@ -42,7 +43,6 @@ enum Hardware {
 
     static func read() -> Snapshot {
         var s = updatingProvider(Snapshot())
-        s.region = Region(readRegion())
         s.protection = Protection(protectionText())
         inventory(&s)
         let bundle = Bundle.main.bundleURL

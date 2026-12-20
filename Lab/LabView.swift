@@ -337,7 +337,17 @@ struct LabView: View {
             Text("唤起 Siri，说「问 ChatGPT，十二加七是多少？」核对答案 19 和来源。")
             Toggle("系统 Siri 已标明 ChatGPT 并返回正确回答", isOn: $model.evidence.siri)
             Divider()
-            HStack { compose; Spacer(); nativeButton }
+            HStack(alignment: .top) {
+                compose
+                Spacer()
+                Button("打开备忘录") {
+                    let notes = URL(fileURLWithPath: "/System/Applications/Notes.app", isDirectory: true)
+                    if !NSWorkspace.shared.open(notes) {
+                        model.notice = Notice(.warning, "未能打开备忘录，请手动打开并核对系统创作框。")
+                    }
+                }.accessibilityIdentifier("open-notes")
+                    .help("仅打开系统备忘录，不读取、粘贴或发送内容。")
+            }
             if check.canVerifyWriting {
                 Text("在备忘录中选取「明天下午三点开会」，用系统写作工具中的 ChatGPT 撰写邀请函，核对时间。")
             }

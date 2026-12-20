@@ -1,15 +1,25 @@
 # 国行 Mac 的系统 ChatGPT 扩展
 
-**ChatGPT 已选中却被标记不可用？** [核对地区、访问限制和语言](WHY.md)。Build 13 分开显示这些线索。仅有设备端模型的地区限制时，无法确定系统选择了哪个扩展。
+**ChatGPT 已选中却被标记不可用？** [核对地区、访问限制和语言](WHY.md)。Build 14 分开显示地区策略和设备端模型各自报告的销售区信号。自动检查无法确认两个系统入口已接入 ChatGPT。
 
 **目前未通过原生验收。** 若系统只有 Qwen，且备忘录显示 Compose with Qwen，这两处已足以判定未通过。无需向千问发送内容，也无需重复校对。
+
+## MacOverseas 对照结果
+
+[Harvey 固定的版本](upstream.json)与 MacOverseas 1.3.1 使用相同的区码组件可执行文件，Git blob 为 22330a772bf739793a1b45b0e00227ffc5741339。这只能说明两个版本的该文件相同。系统分配哪些扩展仍需单独验证。
+
+[上游扩展检查](https://github.com/yushu-ing/MacOverseas/blob/37ca58b6cbaec41bb02aa11889f2372cf386550d/Sources/CompanionCore.swift#L3380-L3566)允许千问桥接状态满足部分条件。在原生路径上，这一步会打开 Siri 设置，由 macOS 提供扩展列表。Harvey 不接受桥接结果。
+
+[27.3 RC 记录](https://github.com/SkyBlue997/enableMacosAI/issues/141)和[27.3 正式版记录](https://github.com/SkyBlue997/enableMacosAI/issues/142)的图片均显示 ChatGPT 已开启。图片未同时记录原始销售区及备忘录的 Compose with ChatGPT，无法据此判定国行机通过两项验收。
+
+宿主构建会用 [public_sdk.py](public_sdk.py) 检查 macOS SDK 公开头文件和 Swift 接口中的候选名称。此检查只用于定位值得审核的公开声明，不能推断特定设备的资格，也无法证明某项接口一定不存在。
 
 ## 核对系统入口
 
 | 系统位置 | 符合要求的表现 | 仍未通过的情况 |
 | --- | --- | --- |
 | 系统设置 → Apple 智能与 Siri → 扩展 | 可选择并开启 ChatGPT，直接向 Siri 提问能得到标明 ChatGPT 来源的回答 | 只有 Qwen（含 Off）、ChatGPT 灰色、只运行了其他应用动作 |
-| 备忘录 → 写作工具 → 创作 | 系统面板显示 Compose with ChatGPT 或对应的本地化名称，能直接用它生成正文 | Compose with Qwen、未标明提供方、仅校对或改写成功 |
+| 备忘录 → 写作工具 → 创作 | 系统面板显示 Compose with ChatGPT 或对应的本地化名称，能直接用它生成正文 | Compose with Qwen、仅有 [Write with Siri](https://support.apple.com/guide/mac-help/siri-ai-write-with-siri-ipho54eqrx4ms3j/27/mac/27)、未标明提供方、仅校对或改写成功 |
 
 如果系统提供「设置扩展」（Set Up Extensions），先展开列表。若其中出现 ChatGPT，请按照 [Apple 的系统设置说明](https://support.apple.com/zh-hans/guide/mac-help/mchlfc5cf131/27/mac/27) 启用，再分别验证两处。无需在 Harvey 输入 API 密钥。
 
@@ -17,7 +27,7 @@
 
 如果记录同时显示「偏好 ChatGPT」「ChatGPT 标记不可用」和「Siri 助手标志 开」，已保存的选择无法解释实际入口。助手标志不含提供方身份，千问未标记不可用也不代表千问已开启。此时无需重写偏好、启用千问或重复校对。这些字段无法说明限制的具体原因。
 
-切回 Harvey 时会只读复查提供方记录。记录未变时保留核对结果。记录变化后取消待确认操作并清除旧结果，避免将上一次的通过状态套用到新的设置。
+切回 Harvey 时会只读复查区码、地区输入、缓存和提供方记录。记录未变时保留核对结果。记录变化后取消待确认操作并清除旧结果，避免将上一次的通过状态套用到新的设置。区码仍为 CH/A 或未识别时，即使缓存与策略不同也不会提供刷新。检测到大陆策略信号时暂停写入扩展偏好。
 
 如果旧命令只返回「状态未知」，请用[只读检查](READ-ONLY.md)区分未读到列表、没有 ChatGPT 项和缺少不可用标志。无需发送原始配置。检查结果不会打开或切换任何服务。
 
@@ -49,7 +59,7 @@ Build 11 参照[上游地区判断](https://github.com/yushu-ing/MacOverseas/blo
 | 观察 | 处理 |
 | --- | --- |
 | 系统仍有大陆策略信号，或仅有设备端模型不可用的报告 | 不提供用户服务刷新。无须重复校对或向千问发送文字 |
-| 系统报告非大陆策略特征，用户缓存仍指向大陆，应用可使用设备端模型 | Siri 只有千问，或 Siri 已开启 ChatGPT 而创作仍显示千问时，可单独确认刷新用户服务。现有保护检查仍适用 |
+| 区码明确且非 CH/A，系统报告非大陆策略特征，用户缓存仍指向大陆，应用可使用设备端模型 | Siri 只有千问，或 Siri 已开启 ChatGPT 而创作仍显示千问时，可单独确认刷新用户服务。现有保护检查仍适用 |
 | 资格与缓存冲突，但数据不足或服务未就绪 | 暂停新的系统实验。保留已有还原操作 |
 | 设置页只有千问，创作已显示 ChatGPT | 不修改配置，重新核对系统提供方 |
 

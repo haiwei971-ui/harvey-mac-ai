@@ -2,7 +2,7 @@ import Foundation
 
 enum Edition {
     static let display = "0.2.0 Beta 3"
-    static let build = "13"
+    static let build = "14"
 }
 
 enum NoticeKind { case info, warning, failure, cancelled }
@@ -20,8 +20,9 @@ enum Region: String {
         switch code {
         case "CH/A", "CH": self = .mainland
         case "LL/A", "LL": self = .us
-        case "": self = .unknown
-        default: self = .other
+        default:
+            // Avoid treating malformed reads as evidence of a non-CH/A device.
+            self = code.range(of: #"^[A-Z]{1,3}/A$"#, options: .regularExpression) == nil ? .unknown : .other
         }
     }
 }
@@ -89,12 +90,14 @@ enum Proofread: String, CaseIterable {
 
 enum ComposeProvider: String, CaseIterable {
     case unchecked = "尚未查看创作", qwen = "Qwen（千问）", chatGPT = "ChatGPT", unknown = "未标明提供方", absent = "没有创作入口"
+    case writeWithSiri = "Write with Siri"
 
     var hint: String {
         switch self {
         case .unchecked: return "在备忘录打开「写作工具 → 创作」（Compose…），核对顶部的提供方名称。"
         case .qwen: return "创作入口显示千问（Compose with Qwen）。校对成功也不能通过 ChatGPT 验收。"
         case .chatGPT: return "仅在系统创作框直接显示 ChatGPT（Compose with ChatGPT）时选择此项。还需核对生成结果。"
+        case .writeWithSiri: return "这是 Siri AI 的写作面板。若备忘录中没有单独标明 Compose with ChatGPT 的创作框，系统创作这一项保持未通过。"
         case .unknown, .absent: return "暂时无法确认创作提供方。仅凭菜单或校对结果无法判断。"
         }
     }
@@ -143,9 +146,15 @@ struct Eligibility: Equatable {
     var denied = false
     var policy = RegionalPolicy.unknown
     var language = Language.unknown
-    var inputs = [Input]()
+    // A regional input may belong exclusively to Foundation Models, even when
+    // a separate labeling or regional signal is present on the same machine.
+    var policyInputs = [Input]()
+    var modelInputs = [Input]()
     var inputSummary: String {
-        inputs.isEmpty ? "未确认具体地区因素" : inputs.map(\.rawValue).joined(separator: "、") + "相关信号"
+        var parts = [String]()
+        if !policyInputs.isEmpty { parts.append("地区策略输入 " + policyInputs.map(\.rawValue).joined(separator: "、")) }
+        if !modelInputs.isEmpty { parts.append("设备端模型输入 " + modelInputs.map(\.rawValue).joined(separator: "、")) }
+        return parts.isEmpty ? "未确认具体地区因素" : parts.joined(separator: " · ")
     }
     var hint: String {
         if externalBoot { return "提示外置启动限制" }
@@ -190,13 +199,11 @@ struct Eligibility: Equatable {
         let regional = result("BEMBIDION")
         let labels = result("AI_LABELING")
         let models = result("FOUNDATION_MODELS")
-        inputs = Input.allCases.filter { input in
-            (regional == 4 && signal("BEMBIDION", input.key) == 3) ||
-            (models == 2 && signal("FOUNDATION_MODELS", input.key) == 2)
-        }
+        policyInputs = Input.allCases.filter { regional == 4 && signal("BEMBIDION", $0.key) == 3 }
+        modelInputs = Input.allCases.filter { models == 2 && signal("FOUNDATION_MODELS", $0.key) == 2 }
         if regional == 4 || labels == 4 {
             policy = .mainland
-        } else if !inputs.isEmpty {
+        } else if !modelInputs.isEmpty {
             policy = .regional
         } else if answer == 4, regional == 2, models == 4,
                   plist["OS_ELIGIBILITY_DOMAIN_AI_LABELING"] == nil || labels == 2 {
@@ -217,6 +224,7 @@ enum NativeVerdict: String {
     case bothQwen = "未通过 · Siri 和创作均显示千问"
     case siriMissing = "未通过 · Siri 未提供 ChatGPT"
     case siriDisabled = "待开启系统 ChatGPT 扩展"
+    case composePending = "Siri 已开启 ChatGPT · 待核对系统创作"
     case composeMissing = "未通过 · 系统创作未显示 ChatGPT"
     case resultsPending = "两个入口均显示 ChatGPT · 待核对实际结果"
     case confirmed = "手动通过 · Siri 和系统创作均已返回 ChatGPT 结果"
@@ -244,8 +252,9 @@ struct Acceptance: Equatable {
     var verdict: NativeVerdict {
         if observed == .qwen && composer == .qwen { return .bothQwen }
         if observed.missingChatGPT { return .siriMissing }
-        if [.qwen, .absent, .unknown].contains(composer) { return .composeMissing }
+        if [.qwen, .absent, .unknown, .writeWithSiri].contains(composer) { return .composeMissing }
         if observed == .available || observed == .pending { return .siriDisabled }
+        if observed == .enabled && composer == .unchecked { return .composePending }
         guard canVerifyWriting else { return .unchecked }
         return siri && verifiedWriting ? .confirmed : .resultsPending
     }
@@ -271,6 +280,12 @@ extension Notice {
         case .reloadSession:
             if snapshot.sessionRegion == .mainland {
                 return Notice(.warning, "已请求刷新，但缓存仍指向大陆。请勿连续刷新。保存工作后可手动重启，再核对两个系统入口。")
+            }
+            if snapshot.sessionRegion == .unknown {
+                return Notice(.warning, "刷新后无法确认用户缓存的地区。请勿重复刷新，直接核对两个系统入口。")
+            }
+            if snapshot.partner.chatGPT == .blocked {
+                return Notice(.warning, "用户缓存已变化，ChatGPT 仍标为不可用。请勿重复刷新。")
             }
             return Notice(.info, "已请求刷新。请重新打开 Siri 设置和备忘录的创作面板，分别核对提供方。尚未验证 ChatGPT。")
         case .remove where snapshot.owned || snapshot.installed || snapshot.startupFiles || snapshot.inventoryUnknown || snapshot.conflict:
@@ -339,7 +354,11 @@ struct Snapshot: Equatable {
     var partner = Partner()
     var sessionRegion = SessionRegion.unknown
     var sessionMismatch: Bool { eligibility.policy == .other && sessionRegion == .mainland }
+    var regionOutsideMainland: Bool { region == .us || region == .other }
     var providerHint: String {
+        if sessionMismatch && !regionOutsideMainland {
+            return region.rawValue + " · 地区策略与缓存不一致，无法确认是缓存滞后"
+        }
         if sessionMismatch { return "地区策略与用户缓存不一致，缓存仍指向大陆" }
         return eligibility.policy.rawValue + " · " + eligibility.inputSummary + " · 用户缓存 " + sessionRegion.rawValue
     }
@@ -369,16 +388,16 @@ struct Snapshot: Equatable {
         if action == .remove { return owned && regionAssetsOK }
         if action == .restorePartner { return partner.canRestore }
         if action == .clearPartnerBackup { return partner.backup == .qwen && partner.selection == .qwen }
-        guard !eligibility.language.needsReview else { return false }
+        guard !eligibility.language.needsReview, composer != .writeWithSiri else { return false }
         if action == .chooseChatGPT {
             // A local Foundation Models error does not establish partner eligibility.
             return observed == .qwen && composer == .qwen && partner.canChoose &&
-                !sessionMismatch && !eligibility.externalBoot && !eligibility.denied &&
+                eligibility.policy != .mainland && !sessionMismatch && !eligibility.externalBoot && !eligibility.denied &&
                 !conflict && !inventoryUnknown && (protection == .standard || protection == .limited)
         }
         guard !partner.restricted else { return false }
         if action == .reloadSession {
-            guard sessionMismatch, eligibility.readable, !eligibility.denied, readiness == .ready,
+            guard sessionMismatch, regionOutsideMainland, eligibility.readable, !eligibility.denied, readiness == .ready,
                   protection == .standard || protection == .limited, caution == nil else { return false }
             return (observed == .qwen && composer != .chatGPT) || (observed == .enabled && composer == .qwen)
         }
@@ -410,7 +429,7 @@ struct Snapshot: Equatable {
     enum Review { case restrictions, language, serviceRegion }
     func review(_ check: Acceptance) -> Review? {
         guard supported, check.observed != .enabled, check.observed != .available,
-              check.composer != .chatGPT, caution == nil else { return nil }
+              check.composer != .chatGPT, check.composer != .writeWithSiri, caution == nil else { return nil }
         if partner.access.denied { return .restrictions }
         if eligibility.language.needsReview { return .language }
         guard !partner.restricted, partner.chatGPT == .blocked,
@@ -419,8 +438,11 @@ struct Snapshot: Equatable {
     }
 
     var regionExplanation: String {
-        if eligibility.policy == .mainland && eligibility.inputs.contains(.device) && region == .mainland {
-            return "大陆策略和设备销售区信号与 CH/A 一致。未读到 ChatGPT 的具体拒绝原因。"
+        if eligibility.policyInputs.contains(.device) && region == .mainland {
+            return "地区策略中的设备销售区信号与 CH/A 一致。未读到 ChatGPT 的具体拒绝原因。"
+        }
+        if !eligibility.policyInputs.contains(.device) && eligibility.modelInputs.contains(.device) {
+            return "仅设备端模型记录列出设备销售区。无法据此确定 ChatGPT 为什么不可用。"
         }
         if region == .mainland {
             return "Apple 将大陆购买列为千问适用条件。CH/A 不能单独解释 ChatGPT 不可用，还需核对服务地区。"
@@ -430,6 +452,7 @@ struct Snapshot: Equatable {
 
     func next(_ check: Acceptance) -> String {
         guard supported else { return "需要 macOS 27.3 或更高版本。" }
+        if check.composer == .writeWithSiri { return check.composer.hint }
         switch review(check) {
         case .restrictions:
             let remedy = partner.access.managed ? "请联系设备管理员核对策略。" : "请在「屏幕时间 → 内容与隐私 → 智能与 Siri」核对这两项。"
@@ -461,6 +484,7 @@ struct Snapshot: Equatable {
         if partner.restricted {
             return "检测到受管理或受限的偏好，已暂停切换。请在系统设置中核对智能扩展和写作工具限制。"
         }
+        if sessionMismatch && !regionOutsideMainland { return providerHint + "。暂停刷新，先核对系统扩展。" }
         if let conflict = partner.selectionConflict { return conflict }
         if partner.backup != .none {
             return "请重新打开 Siri 设置核对扩展。偏好记录不代表系统已经启用 ChatGPT。"
@@ -469,6 +493,9 @@ struct Snapshot: Equatable {
             return "系统地区资格与用户缓存的线索不一致。请先核对系统扩展，暂停新的区码和定位操作。"
         }
         if partner.chatGPTUnavailable == false {
+            if eligibility.policy == .mainland {
+                return "扩展记录与大陆策略信号需要分别核对。请在 Siri 设置确认可选扩展，暂停写入偏好。"
+            }
             if allows(.chooseChatGPT, observed: check.observed, composer: check.composer) {
                 return "两个入口均显示千问。系统偏好仍选中千问，ChatGPT 未标记为不可用，可单独确认尝试切换偏好。"
             }

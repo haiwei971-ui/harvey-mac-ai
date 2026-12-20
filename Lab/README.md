@@ -1,6 +1,6 @@
-# Harvey Siri Lab 0.2.0 Beta 3 · Build 13
+# Harvey Siri Lab 0.2.0 Beta 3 · Build 14
 
-**ChatGPT 已选中却被标记不可用？** [核对地区、访问限制和语言](WHY.md)。Build 13 分开显示这些线索。仅有设备端模型的地区限制时，无法确定系统选择了哪个扩展。
+**ChatGPT 已选中却被标记不可用？** [核对地区、访问限制和语言](WHY.md)。Build 14 分开显示地区策略和设备端模型各自报告的销售区信号。自动检查无法确认两个系统入口已接入 ChatGPT。
 
 [系统接入条件](CONNECT.md) · [真机验收单](BETA.md) · [随包说明](BetaNotes.txt)
 

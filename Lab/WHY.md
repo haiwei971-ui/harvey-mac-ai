@@ -31,22 +31,26 @@ function loadPolicy(path) {
     }
     const gm = "GREYMATTER", cn = "BEMBIDION", fm = "FOUNDATION_MODELS"
     const core = code(gm), region = code(cn), models = code(fm), labels = code("AI_LABELING")
-    const found = []
+    const policyInputs = [], modelInputs = []
     function input(key, name) {
-        if ((region === 4 && code(cn, key) === 3) || (models === 2 && code(fm, key) === 2)) found.push(name)
+        if (region === 4 && code(cn, key) === 3) policyInputs.push(name)
+        if (models === 2 && code(fm, key) === 2) modelInputs.push(name)
     }
     input("DEVICE_REGION_CODE", "设备销售区")
     input("COUNTRY_BILLING", "账单地区")
     input("COUNTRY_LOCATION", "所在地")
     const policy = region === 4 || labels === 4 ? "存在大陆策略信号" :
-        found.length ? "仅设备端模型有地区限制线索" : "大陆策略未确认"
+        modelInputs.length ? "仅设备端模型有地区限制线索" : "大陆策略未确认"
     const match = code(gm, "DEVICE_AND_SIRI_LANGUAGE_MATCH")
     const device = code(gm, "DEVICE_LANGUAGE"), siri = code(gm, "SIRI_LANGUAGE")
     const language = match === 2 ? "语言不匹配" :
         device === 2 || siri === 2 ? "语言可能受限" :
         match === 3 && device === 3 && siri === 3 ? "语言匹配" : "语言未确认"
-    const line = "资格线索 · " + policy + " · " + (found.join("、") || "未确认具体地区因素") + " · " + language
-    return {line: line, full: core === 2 || core === 4, useful: region === 4 || labels === 4 || found.length || match === 2 || device === 2 || siri === 2}
+    const parts = []
+    if (policyInputs.length) parts.push("地区策略输入 " + policyInputs.join("、"))
+    if (modelInputs.length) parts.push("设备端模型输入 " + modelInputs.join("、"))
+    const line = "资格线索 · " + policy + " · " + (parts.join(" · ") || "未确认具体地区因素") + " · " + language
+    return {line: line, full: core === 2 || core === 4, useful: region === 4 || labels === 4 || parts.length || match === 2 || device === 2 || siri === 2}
 }
 function run() {
     let fallback = null
@@ -66,7 +70,9 @@ LAB
 
 | 结果 | 可以得出的结论 |
 | --- | --- |
-| 大陆策略信号与设备销售区同时出现 | 如机器确实在中国大陆购买且两个入口都显示千问，这和 Apple 公布的适用条件吻合。无法证明只有购买地这一个原因 |
+| 地区策略输入 设备销售区 | 销售区出现在地区策略记录中。若两个入口都显示千问，这与 Apple 公布的大陆购买条件吻合，仍无法证明这是 ChatGPT 被拒绝的唯一原因 |
+| 设备端模型输入 设备销售区 | 设备端模型存在地区限制线索。即使另一条记录出现大陆策略信号，也不能把这里的销售区归到那条记录上 |
+| 旧版只显示「设备销售区」 | 旧版合并了两类输入，无法从旧报告反推信号来源 |
 | 账单地区或所在地 | 对应的资格输入出现地区相关信号。没有读取账单内容、国家名称或坐标，不据此推断实际居住地 |
 | 仅设备端模型有地区限制线索 | 不足以判断 Siri 或 ChatGPT 的地区资格 |
 | 语言不匹配或可能受限 | 在系统中核对语言。语言恢复后，服务地区要求仍然适用 |
