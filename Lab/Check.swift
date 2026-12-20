@@ -92,6 +92,28 @@ struct Checks {
         precondition(Proofread.tooShort.guidance.contains("尚无测试结论"))
         precondition(Proofread.sample.split(separator: " ").count > 35)
         print("PASS mainland 27.3 no writes, independent AppKit support and proofread matrix (15 cases)")
+        demo.evidence.observed = .qwen
+        demo.evidence.proofread = .works
+        for provider in ComposeProvider.allCases {
+            demo.evidence.composer = provider
+            let report = domestic.report(demo.evidence, support: .supported)
+            precondition(report.contains("手动校对 返回结果") && report.contains("创作入口 " + provider.rawValue))
+            precondition(!report.contains("手动通过") && !demo.evidence.confirmed)
+        }
+        demo.evidence.observed = .enabled
+        precondition(demo.evidence.composer == .unchecked && demo.evidence.proofread == .untested)
+        demo.evidence.siri = true
+        demo.evidence.composer = .chatGPT
+        precondition(!demo.evidence.confirmed)
+        demo.evidence.writing = true
+        precondition(demo.evidence.confirmed)
+        demo.evidence.composer = .qwen
+        precondition(!demo.evidence.writing && !demo.evidence.canVerifyWriting && !demo.evidence.confirmed)
+        demo.evidence.writing = true
+        precondition(!demo.evidence.confirmed && !domestic.report(demo.evidence).contains("写作工具 手动通过"))
+        demo.evidence.composer = .chatGPT
+        precondition(!demo.evidence.confirmed)
+        print("PASS Compose labels cannot verify ChatGPT, provider changes clear previous writing results")
         precondition(state.allows(.install, observed: .qwen))
         for observed in [Observation.unchecked, .available, .enabled, .pending] {
             precondition(!state.allows(.install, observed: observed))

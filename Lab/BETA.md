@@ -16,9 +16,12 @@
 | 系统资格线索未见拒绝标记 | 只读到一项内部提示，无法确认 ChatGPT 资格 |
 | AppKit 报告支持写作工具 | 系统报告具备该功能。是否已启用、能否校对还需要实测 |
 | 备忘录校对返回结果 | 此次基础校对可用，ChatGPT 两项验收保持未确认 |
+| Compose with Qwen | 创作入口指向千问，不能据此确认请求已发送或生成过内容 |
 | SIP 已开启 | 本版不提供新系统实验。没有读取启动安全等级，也不能用 SIP 解释扩展列表 |
 
 点击「复制测试段落」，粘贴到新备忘录的正文并选中整段，右键选择 Writing Tools → Proofread（写作工具 → 校对）。若显示 “Try a longer selection”，请选择「提示选区过短」，选中整段后重试。此提示不能判断校对是否可用。在 Harvey 中选择实际结果，再按「复制脱敏状态」。只记录结果分类，不读取选中文本。切换扩展选项、重新检测或关闭窗口都会清空本次手动记录。
+
+在测试笔记中右键选择 Writing Tools → Show Writing Tools，点最下方的 Compose…，只看面板顶部的名称，然后按 Esc。将它填入「创作入口」。不用发送文本。更改提供方会清除之前的写作工具验收结果。仅看到 ChatGPT 名称也不会自动通过验收。
 
 参考 [Apple 写作工具说明](https://support.apple.com/zh-cn/guide/mac-help/mchldcd6c260/mac)、[AppKit 支持状态](https://developer.apple.com/documentation/appkit/nswritingtoolscoordinator/iswritingtoolsavailable) 和 [系统模型状态](https://developer.apple.com/documentation/foundationmodels/systemlanguagemodel/availability-swift.enum/unavailablereason)。
 

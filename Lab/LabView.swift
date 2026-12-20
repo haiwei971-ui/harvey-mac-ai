@@ -168,10 +168,6 @@ struct LabView: View {
             Picker("设置页显示", selection: $model.evidence.observed) {
                 ForEach(Observation.allCases, id: \.self) { status in Text(status.rawValue).tag(status) }
             }.accessibilityIdentifier("observation")
-            if check.observed.missingChatGPT {
-                Text(check.observed == .qwen ? "你看到的列表只有千问，未列出 ChatGPT。" : "你在设置中没有看到扩展。")
-                    .font(.callout.weight(.medium)).accessibilityIdentifier("extension-observation")
-            }
             if s.caution != s.next(check) && check.observed != .enabled {
                 Text(s.next(check)).font(.callout).fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(11)
@@ -184,7 +180,7 @@ struct LabView: View {
     private var proofread: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("单独测试系统校对").font(.headline)
+                Text("写作工具").font(.headline)
                 Spacer()
                 Text("AppKit · " + model.writingSupport.rawValue).font(.callout).foregroundStyle(.secondary)
             }
@@ -199,9 +195,19 @@ struct LabView: View {
                     .accessibilityIdentifier("copy-sample")
                     .help("将一段虚构的英文示例写入剪贴板，不会读取备忘录或自动运行校对。")
             }
-            Text("仅记录所选结果。系统支持、校对成功和 ChatGPT 可用分别判断。")
-                .font(.caption).foregroundStyle(.secondary)
+            Divider()
+            compose
         }.card()
+    }
+
+    private var compose: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Picker("创作入口", selection: $model.evidence.composer) {
+                ForEach(ComposeProvider.allCases, id: \.self) { provider in Text(provider.rawValue).tag(provider) }
+            }.accessibilityIdentifier("composer")
+            Text(check.composer.hint).font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("compose-hint")
+        }
     }
 
     private func experiments(_ state: Snapshot) -> some View {
@@ -229,8 +235,12 @@ struct LabView: View {
             Text("唤起 Siri，说「问 ChatGPT，十二加七是多少？」核对答案 19 和来源。")
             Toggle("Siri 显示来自 ChatGPT 的正确回答", isOn: $model.evidence.siri)
             Divider()
-            Text("在备忘录中选取「明天下午三点开会」，用系统写作工具中的 ChatGPT 撰写邀请函，核对时间。")
+            compose
+            if check.canVerifyWriting {
+                Text("在备忘录中选取「明天下午三点开会」，用系统写作工具中的 ChatGPT 撰写邀请函，核对时间。")
+            }
             Toggle("写作工具已用 ChatGPT 生成邀请函", isOn: $model.evidence.writing)
+                .disabled(!check.canVerifyWriting)
             Text("请仅在结果明确标注 ChatGPT 时勾选。关闭窗口或重新检测会清空记录。").font(.caption).foregroundStyle(.secondary)
         }.card()
     }

@@ -81,8 +81,21 @@ enum Proofread: String, CaseIterable {
         switch self {
         case .untested: return "把测试段落粘贴到新备忘录的正文，选中整段，右键选择「写作工具 → 校对」（Proofread）。"
         case .tooShort: return "“Try a longer selection” 表示选区过短，尚无测试结论。请选中整段正文再试，避免只选标题。"
-        case .works: return "你已确认系统校对可用。校对不验证 ChatGPT，也不要求开启千问。"
+        case .works: return "系统校对已返回结果。创作使用的扩展需单独核对。"
         case .failed, .missing: return "核对设备和 Siri 的语言、储存空间及屏幕使用时间限制。仅凭校对失败无法判断原因。"
+        }
+    }
+}
+
+enum ComposeProvider: String, CaseIterable {
+    case unchecked = "尚未查看创作", qwen = "Qwen（千问）", chatGPT = "ChatGPT", unknown = "未标明提供方", absent = "没有创作入口"
+
+    var hint: String {
+        switch self {
+        case .unchecked: return "在「写作工具」中点 Compose…，查看顶部名称，无需发送内容。"
+        case .qwen: return "创作入口显示千问。即使校对成功，也没有验证 ChatGPT。"
+        case .chatGPT: return "入口显示 ChatGPT。是否能生成内容仍需单独验证。"
+        case .unknown, .absent: return "暂时无法确认创作提供方。仅凭菜单或校对结果无法判断。"
         }
     }
 }
@@ -121,12 +134,24 @@ enum Observation: String, CaseIterable {
 
 struct Acceptance: Equatable {
     var observed = Observation.unchecked {
-        didSet { if oldValue != observed { siri = false; writing = false; proofread = .untested } }
+        didSet {
+            if oldValue != observed {
+                siri = false
+                writing = false
+                proofread = .untested
+                composer = .unchecked
+            }
+        }
     }
     var proofread = Proofread.untested
+    var composer = ComposeProvider.unchecked {
+        didSet { if oldValue != composer { writing = false } }
+    }
     var siri = false
     var writing = false
-    var confirmed: Bool { observed == .enabled && siri && writing }
+    var canVerifyWriting: Bool { observed == .enabled && (composer == .unchecked || composer == .chatGPT) }
+    var verifiedWriting: Bool { canVerifyWriting && writing }
+    var confirmed: Bool { siri && verifiedWriting }
 }
 
 extension Notice {
@@ -267,7 +292,7 @@ struct Snapshot: Equatable {
          "写作工具支持 (AppKit) · \(support.rawValue) · 手动校对 \(check.proofread.rawValue)",
          "本机记录 · \(ownershipLabel) · 定位备份目录 \(locationStore ? "存在" : "未确认")",
          "包内校验 · 区码 \(regionAssetsOK ? "通过" : "失败") · 定位 \(locationAssetsOK ? "通过" : "失败")",
-         "手动观察 · \(check.observed.rawValue)",
-         "ChatGPT · Siri \(check.siri ? "手动通过" : "未确认") · 写作工具 \(check.writing ? "手动通过" : "未确认")"].joined(separator: "\n")
+         "手动观察 · Siri 扩展 \(check.observed.rawValue) · 创作入口 \(check.composer.rawValue)",
+         "ChatGPT · Siri \(check.observed == .enabled && check.siri ? "手动通过" : "未确认") · 写作工具 \(check.verifiedWriting ? "手动通过" : "未确认")"].joined(separator: "\n")
     }
 }

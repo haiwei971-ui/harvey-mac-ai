@@ -14,16 +14,13 @@ final class LabUITests: XCTestCase {
         app.menuItems["只有千问"].firstMatch.click()
         let proofread = app.popUpButtons["proofread"].firstMatch
         XCTAssertTrue(proofread.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["extension-observation"].exists)
+        let composer = app.popUpButtons["composer"].firstMatch
+        XCTAssertTrue(composer.waitForExistence(timeout: 3))
         let next = app.staticTexts["next-step"].firstMatch
         XCTAssertTrue(next.exists)
         XCTAssertTrue((next.label + String(describing: next.value ?? "")).contains("SIP"))
         XCTAssertFalse(app.buttons["change-安装国行区码组件"].exists)
         XCTAssertFalse(app.buttons["authorize"].exists)
-        let picture = XCTAttachment(data: app.windows.firstMatch.screenshot().pngRepresentation, uniformTypeIdentifier: "public.png")
-        picture.name = "HarveyLab-mainland"
-        picture.lifetime = .keepAlways
-        add(picture)
         let sample = app.buttons["copy-sample"].firstMatch
         XCTAssertTrue(sample.waitForExistence(timeout: 3))
         sample.click()
@@ -33,12 +30,27 @@ final class LabUITests: XCTestCase {
         proofread.click()
         app.menuItems["返回结果"].firstMatch.click()
         XCTAssertFalse(app.checkBoxes.firstMatch.exists)
+        composer.click()
+        app.menuItems["Qwen（千问）"].firstMatch.click()
+        let provider = app.staticTexts["compose-hint"].firstMatch
+        XCTAssertTrue((provider.label + String(describing: provider.value ?? "")).contains("创作入口显示千问"))
+        let picture = XCTAttachment(data: app.windows.firstMatch.screenshot().pngRepresentation, uniformTypeIdentifier: "public.png")
+        picture.name = "HarveyLab-mainland"
+        picture.lifetime = .keepAlways
+        add(picture)
         picker.click()
         app.menuItems["已开启 ChatGPT"].firstMatch.click()
         XCTAssertTrue(app.checkBoxes.firstMatch.waitForExistence(timeout: 3))
         XCTAssertFalse(proofread.exists)
         XCTAssertEqual(app.checkBoxes.count, 2)
         for i in 0..<2 { XCTAssertEqual(String(describing: app.checkBoxes.element(boundBy: i).value ?? ""), "0") }
+        app.checkBoxes.element(boundBy: 1).click()
+        composer.click()
+        app.menuItems["Qwen（千问）"].firstMatch.click()
+        let writing = app.checkBoxes.element(boundBy: 1)
+        XCTAssertFalse(writing.isEnabled)
+        XCTAssertEqual(String(describing: writing.value ?? ""), "0")
+        print("PASS Compose with Qwen cleared and disabled ChatGPT writing acceptance")
         app.typeKey("r", modifierFlags: .command)
         XCTAssertTrue(app.checkBoxes.firstMatch.waitForNonExistence(timeout: 4))
         app.typeKey("q", modifierFlags: .command)

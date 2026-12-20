@@ -92,6 +92,7 @@ for marker in ("PASS dragged the main window", "PASS Finder moved a temporary fi
 if lab:
     for marker in ("PASS cancel did not carry consent", "PASS busy close keeps progress visible",
                    "PASS actual close and Command-1 reopen", "PASS mainland read-only diagnosis",
+                   "PASS Compose with Qwen",
                    "Executed 3 tests, with 0 failures"):
         if marker not in test.stdout:
             print(test.stdout[-2200:])
