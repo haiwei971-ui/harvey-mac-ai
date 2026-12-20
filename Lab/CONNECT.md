@@ -1,6 +1,6 @@
 # 国行 Mac 的系统 ChatGPT 扩展
 
-**Build 15 · [单次会话刷新试验](SESSION.md)**。适用于 CH/A、SIP 开启、已选 ChatGPT 但被标为不可用，且 Siri 与备忘录创作均显示千问的情况。仅重载当前用户的生成服务，保留原系统设置。
+**Build 17 · [独立版原生偏好与还原](SESSION.md)**。独立版新增经本人确认的单次偏好切换和还原。仅处理系统记录中两项均未标记不可用、地区策略与用户缓存一致且均显示非大陆信号、偏好为千问、助手标志为关的情况。国行 27.3 实测中 ChatGPT 已被标记不可用，切换不会执行。若出现 Qwen Extension，请选 Not Now。
 
 **目前未通过原生验收。** 若系统只有 Qwen，且备忘录显示 Compose with Qwen，这两处已足以判定未通过。无需向千问发送内容，也无需重复校对。
 
@@ -10,16 +10,24 @@
 
 [上游扩展检查](https://github.com/yushu-ing/MacOverseas/blob/37ca58b6cbaec41bb02aa11889f2372cf386550d/Sources/CompanionCore.swift#L3380-L3566)允许千问桥接状态满足部分条件。在原生路径上，这一步会打开 Siri 设置，由 macOS 提供扩展列表。Harvey 不接受桥接结果。
 
+### 27.3 国行实测更新
+
+- Siri 的扩展栏只有 Qwen，创作面板显示 Compose with Qwen。偏好曾指向 ChatGPT，扩展记录又把 ChatGPT 标为不可用。
+- Build 15 的用户服务刷新返回失败。旧版把启动失败和命令退出错误归为同一提示，不能据此断定具体原因。
+- 系统收到了包含 `setUpChatGPT` 的请求，却打开 Qwen Extension 的引导页。该页同时列出 Siri 和写作工具。URL 参数不能用来选择提供方，打开引导也不能证明已经启用或发出请求。
+- [同一系统版本的另一台 CH/A Mac mini](https://github.com/SkyBlue997/enableMacosAI/issues/141#issuecomment-7864459339)报告设备端模型和 PCC 可用，Siri AI 仍有差异。该用户未同时验证 ChatGPT 扩展和 Compose。不可据此要求退出 iCloud、更换账户或降低系统保护。
+- [上游作者的答复](https://github.com/yushu-ing/MacOverseas/issues/14#issuecomment-7860137722)提到对 27.3 的支持。上游的国行原生分支涉及第三方内核组件，独立版没有这个组件。另一条桥接路径保留千问界面，无法满足本项目的验收标准。
+
 ### Build 15 的实际改动
 
 | 上游流程 | Harvey 的处理 |
 | --- | --- |
 | [前置条件与地区分支](https://github.com/yushu-ing/MacOverseas/blob/37ca58b6cbaec41bb02aa11889f2372cf386550d/Sources/LaunchpadLogic.swift#L351-L433) | 账户、所在地、设备销售区和网络条件各自影响上游判断。没有证据表明修改显示格式就会提供 ChatGPT。独立会话版不包含改变这些条件的操作。 |
-| [操作成功后刷新当前用户服务](https://github.com/yushu-ing/MacOverseas/blob/37ca58b6cbaec41bb02aa11889f2372cf386550d/Sources/main.swift#L1426-L1433) | 旧版仅处理用户缓存与资格不一致的情形。现在已选 ChatGPT 且两个入口仍显示千问时，也可在符合条件后单独授权一次。该操作只排除旧会话，无法迫使 macOS 更改资格。 |
+| [操作成功后刷新当前用户服务](https://github.com/yushu-ing/MacOverseas/blob/37ca58b6cbaec41bb02aa11889f2372cf386550d/Sources/main.swift#L1426-L1433) | 旧版仅处理用户缓存与资格不一致的情形。Build 15 曾在已选 ChatGPT 且两个入口仍显示千问时允许单独授权一次。Build 16 已移除此分支。该操作只排除旧会话，无法迫使 macOS 更改资格。 |
 | [手动刷新 Siri 和 PCC](https://github.com/yushu-ing/MacOverseas/blob/37ca58b6cbaec41bb02aa11889f2372cf386550d/Sources/main.swift#L3929-L3963) | 只请求重载当前用户的生成服务。保留五分钟间隔，不重启网络、云计算和软件透明度服务，不在重启或登录后自动运行。 |
 | 系统提供方生效 | 服务刷新已获受理后，异步等候系统重新读取偏好。两处的实际响应仍需在系统中分别验证。 |
 
-完整实验版还支持一种情况。系统已报告非大陆策略特征，当前区码明确且非 CH/A，系统已选 ChatGPT 并未标记不可用，但创作仍显示千问，系统设置显示千问或已启用 ChatGPT。该情况下可单独确认刷新。独立会话版仅提供 CH/A 试验。
+完整实验版还支持一种情况。系统已报告非大陆策略特征，当前区码明确且非 CH/A，系统已选 ChatGPT 并未标记不可用，但创作仍显示千问，系统设置显示千问或已启用 ChatGPT。该情况下可单独确认刷新。Build 16 完整实验版仅保留区码明确且非 CH/A 的两种刷新情形。
 
 [27.3 RC 记录](https://github.com/SkyBlue997/enableMacosAI/issues/141)和[27.3 正式版记录](https://github.com/SkyBlue997/enableMacosAI/issues/142)的图片均显示 ChatGPT 已开启。图片未同时记录原始销售区及备忘录的 Compose with ChatGPT，无法据此判定国行机通过两项验收。
 
@@ -41,6 +49,10 @@
 切回 Harvey 时会只读复查区码、地区输入、缓存和提供方记录。记录未变时保留核对结果。记录变化后取消待确认操作并清除旧结果，避免将上一次的通过状态套用到新的设置。旧缓存路径仍要求明确的非 CH/A 区码。另见上面的单次会话试验。检测到大陆策略信号时暂停写入扩展偏好。
 
 如果旧命令只返回「状态未知」，请用[只读检查](READ-ONLY.md)区分未读到列表、没有 ChatGPT 项和缺少不可用标志。无需发送原始配置。检查结果不会打开或切换任何服务。
+
+### Build 17 独立版
+
+独立版只编译系统设置导航、提供方偏好切换与还原。若系统只显示千问且仍将 ChatGPT 标为不可用，不会写入。若两项均未标记不可用、系统明确报告非大陆策略特征、缓存也明确为其他地区，且同时满足下方偏好实验的条件，可对单次操作授权。写入前后均核对记录。用户界面与系统记录冲突时不显示通过。详见[操作范围与还原](SESSION.md)。
 
 ### Build 12 的提供方偏好实验
 

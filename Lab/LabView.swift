@@ -45,24 +45,11 @@ struct LabView: View {
     @State private var details = false
     private var check: Acceptance { model.evidence }
 
-    private enum Pane: String {
-        case privacy = "com.apple.settings.PrivacySecurity.extension"
-        case siri = "com.apple.Siri-Settings.extension"
-        case language = "com.apple.Localization-Settings.extension"
-        case restrictions = "com.apple.Screen-Time-Settings.extension?path=content-and-privacy"
-        var path: String {
-            switch self {
-            case .privacy: return "隐私与安全性"
-            case .siri: return "Apple 智能与 Siri"
-            case .language: return "通用 → 语言与地区"
-            case .restrictions: return "屏幕时间 → 内容与隐私 → 智能与 Siri"
+    private func openSettings(_ pane: NativeSettings = .siri) {
+        Task { @MainActor in
+            if !(await pane.open(observed: check.observed)) {
+                model.notice = Notice(.warning, "请手动打开系统设置 → " + pane.path)
             }
-        }
-    }
-    private func openSettings(_ pane: Pane = .siri) {
-        guard let url = URL(string: "x-apple.systempreferences:" + pane.rawValue), NSWorkspace.shared.open(url) else {
-            model.notice = Notice(.warning, "请手动打开系统设置 → " + pane.path)
-            return
         }
     }
 
@@ -210,6 +197,11 @@ struct LabView: View {
                 Text("Siri 扩展").font(.headline)
                 Spacer()
                 Button("打开 Siri 设置") { openSettings() }
+                if s.canOpenSetup(check.observed) {
+                    Button("打开 ChatGPT 设置") { openSettings(.setup) }
+                        .buttonStyle(.borderedProminent).accessibilityIdentifier("native-setup")
+                        .help("只请求系统打开 ChatGPT 设置。若页面仍是千问，请勿开启。")
+                }
             }
             if check.observed == .unchecked {
                 Text("查看「Apple 智能与 Siri → 扩展」。若显示 Set Up Extensions，先打开扩展列表。")
@@ -338,8 +330,7 @@ struct LabView: View {
                 compose
                 Spacer()
                 Button("打开备忘录") {
-                    let notes = URL(fileURLWithPath: "/System/Applications/Notes.app", isDirectory: true)
-                    if !NSWorkspace.shared.open(notes) {
+                    if !NativeSettings.openNotes() {
                         model.notice = Notice(.warning, "未能打开备忘录，请手动打开并核对系统创作框。")
                     }
                 }.accessibilityIdentifier("open-notes")

@@ -5,6 +5,44 @@ import AppKit
 /// build is a fatal error. It never launches or tests an installed extension.
 @main
 struct Checks {
+    static func checkNativeSetup(_ base: Snapshot) {
+        var state = base
+        state.partner = Partner(selection: .chatGPT, enabled: true, chatGPT: .blocked, qwen: .notBlocked)
+        state.eligibility.policy = .mainland
+        state.eligibility.language = .matched
+        precondition(state.canReviewSettings && !state.allows(.chooseChatGPT, observed: .qwen, composer: .qwen))
+        precondition(NativeSettings.setup.url.absoluteString == "x-apple.systempreferences:com.apple.Siri-Settings.extension?ExternalAIModel&view=setUpChatGPT")
+        precondition(NativeSettings.siri.url.query == nil)
+        precondition(NativeSettings.allCases.allSatisfy { $0.url.scheme == "x-apple.systempreferences" })
+        precondition(state.setupGuidance(.qwen).contains("Not Now"))
+        precondition(state.setupGuidance(.pending).contains("不可用"))
+        for observation in Observation.allCases {
+            precondition(!state.canOpenSetup(observation))
+        }
+        state.partner.chatGPT = .notBlocked
+        precondition(!state.canOpenSetup(.available))
+        state.eligibility.policy = .other
+        state.sessionRegion = .other
+        precondition(Observation.allCases.filter { state.canOpenSetup($0) } == [.available])
+        for record in [Partner.Entry.noFlag, .noList, .blocked, .badFlag, .badEntry, .badList, .noEntry] {
+            var uncertain = state
+            uncertain.partner.chatGPT = record
+            precondition(!uncertain.canOpenSetup(.available))
+        }
+        state.sessionRegion = .mainland
+        precondition(!state.canOpenSetup(.available))
+        state.sessionRegion = .other
+        state.eligibility.language = .mismatch
+        precondition(!state.canReviewSettings && !state.canOpenSetup(.available))
+        state.eligibility.language = .matched
+        state.partner.access.managed = true
+        precondition(!state.canOpenSetup(.available))
+        state.partner.access.managed = false
+        state.partner.access.integrations = .denied
+        precondition(!state.canOpenSetup(.available))
+        print("PASS native setup URLs, Qwen redirect stop, explicit ChatGPT row and restrictions")
+    }
+
     @MainActor static func checkProviderReload(_ base: Snapshot) {
         precondition(UserSession.command(for: 0) == nil)
         for uid in [uid_t(501), uid_t(502)] {
@@ -19,8 +57,8 @@ struct Checks {
         conflict.eligibility.language = .matched
         conflict.eligibility.policyInputs = [.device]
         conflict.sessionRegion = .mainland
-        precondition(conflict.reloadReason(.qwen, .qwen) == .blockedSelection)
-        precondition(Change.allCases.filter { conflict.allows($0, observed: .qwen, composer: .qwen) } == [.reloadSession])
+        precondition(conflict.reloadReason(.qwen, .qwen) == nil)
+        precondition(Change.allCases.filter { conflict.allows($0, observed: .qwen, composer: .qwen) }.isEmpty)
         var total = 0
         for observation in Observation.allCases {
             for composer in ComposeProvider.allCases {
@@ -29,9 +67,8 @@ struct Checks {
                         var s = conflict
                         s.readiness = ready
                         s.protection = protection
-                        let expected = observation == .qwen && composer == .qwen && protection == .standard &&
-                            (ready == .ineligible || ready == .ready)
-                        precondition(s.allows(.reloadSession, observed: observation, composer: composer) == expected)
+                        precondition(!s.allows(.reloadSession, observed: observation, composer: composer))
+                        precondition(!s.canOpenSetup(observation))
                         total += 1
                     }
                 }
@@ -346,6 +383,7 @@ struct Checks {
         domestic.eligibility.readable = true
         try checkSessionReload(domestic)
         checkProviderReload(domestic)
+        checkNativeSetup(domestic)
         try checkRegionalInputs(domestic)
         checkPartner(domestic)
         let demo = LabModel()

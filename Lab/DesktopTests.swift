@@ -2,6 +2,106 @@ import XCTest
 import AppKit
 
 final class LabUITests: XCTestCase {
+    @MainActor func testSetupWindow() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--mainland-read-only", "--setup-view"]
+        app.launch()
+        XCTAssertTrue(app.buttons["siri-home"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["blocked-setup"].exists)
+        XCTAssertFalse(app.buttons["direct-setup"].exists)
+        XCTAssertFalse(app.buttons["external-models"].exists)
+        XCTAssertFalse(app.buttons["change-刷新当前用户的智能服务"].exists)
+        let siri = app.popUpButtons["trial-siri"].firstMatch
+        siri.click()
+        app.menuItems["只有千问"].firstMatch.click()
+        let guidance = app.staticTexts["trial-guidance"].firstMatch
+        XCTAssertTrue(guidance.waitForExistence(timeout: 4))
+        XCTAssertTrue((guidance.label + String(describing: guidance.value ?? "")).contains("Not Now"))
+        XCTAssertFalse(app.buttons["direct-setup"].exists)
+        XCTAssertTrue(app.buttons["trial-notes"].exists)
+        let initial = app.popUpButtons["trial-compose"].firstMatch
+        initial.click()
+        app.menuItems["Qwen（千问）"].firstMatch.click()
+        XCTAssertFalse(app.buttons["trial-choice"].exists)
+        XCTAssertFalse(app.staticTexts["trial-confirmed"].exists)
+        siri.click()
+        app.menuItems["已开启 ChatGPT"].firstMatch.click()
+        XCTAssertTrue(app.buttons["trial-notes"].waitForExistence(timeout: 4))
+        let composer = app.popUpButtons["trial-compose"].firstMatch
+        composer.click()
+        app.menuItems["Qwen（千问）"].firstMatch.click()
+        XCTAssertFalse(app.checkBoxes["trial-compose-result"].exists)
+        XCTAssertFalse(app.staticTexts["trial-confirmed"].exists)
+        app.typeKey("q", modifierFlags: .command)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 5))
+        print("PASS standalone setup window blocks Qwen onboarding and service restart")
+    }
+
+    @MainActor func testChoiceReview() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--choice-fixture", "--setup-view"]
+        app.launch()
+        let siri = app.popUpButtons["trial-siri"].firstMatch
+        XCTAssertTrue(siri.waitForExistence(timeout: 10))
+        siri.click()
+        app.menuItems["只有千问"].firstMatch.click()
+        let composer = app.popUpButtons["trial-compose"].firstMatch
+        XCTAssertTrue(composer.waitForExistence(timeout: 5))
+        composer.click()
+        app.menuItems["Qwen（千问）"].firstMatch.click()
+        let choice = app.buttons["trial-choice"].firstMatch
+        XCTAssertTrue(choice.waitForExistence(timeout: 5))
+        choice.click()
+        let consent = app.checkBoxes["trial-consent"].firstMatch
+        let confirm = app.buttons["trial-confirm"].firstMatch
+        XCTAssertTrue(consent.waitForExistence(timeout: 5))
+        XCTAssertFalse(confirm.isEnabled)
+        consent.click()
+        app.buttons["trial-cancel"].firstMatch.click()
+        XCTAssertTrue(consent.waitForNonExistence(timeout: 5))
+        choice.click()
+        XCTAssertTrue(consent.waitForExistence(timeout: 5))
+        XCTAssertFalse(confirm.isEnabled)
+        consent.click()
+        confirm.click()
+        let restore = app.buttons["还原千问偏好"].firstMatch
+        XCTAssertTrue(restore.waitForExistence(timeout: 6))
+        XCTAssertFalse(app.staticTexts["trial-confirmed"].exists)
+        restore.click()
+        XCTAssertTrue(consent.waitForExistence(timeout: 5))
+        XCTAssertFalse(confirm.isEnabled)
+        consent.click()
+        confirm.click()
+        XCTAssertTrue(choice.waitForNonExistence(timeout: 6))
+        XCTAssertFalse(app.staticTexts["trial-confirmed"].exists)
+        app.typeKey("q", modifierFlags: .command)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 5))
+        print("PASS standalone choice and restore, separate confirmations and no automatic acceptance")
+    }
+
+    // Use the real app button on the disposable hosted desktop. Never inspect
+    // an account, interact with a provider sheet, or interpret opening as setup.
+    @MainActor func testSettingsNavigation() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--mainland-read-only", "--setup-view"]
+        app.launch()
+        let home = app.buttons["siri-home"].firstMatch
+        XCTAssertTrue(home.waitForExistence(timeout: 10))
+        let settings = XCUIApplication(bundleIdentifier: "com.apple.systempreferences")
+        XCTAssertFalse(app.buttons["direct-setup"].exists)
+        home.click()
+        XCTAssertTrue(settings.wait(for: .runningForeground, timeout: 10))
+        app.activate()
+        XCTAssertTrue(home.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["trial-confirmed"].exists)
+        app.typeKey("q", modifierFlags: .command)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 5))
+        print("PASS settings navigation observation completed, no provider activation attempted")
+    }
+
     @MainActor func testNativePreference() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -93,6 +193,7 @@ final class LabUITests: XCTestCase {
         XCTAssertTrue(next.waitForExistence(timeout: 4))
         let message = next.label + String(describing: next.value ?? "")
         XCTAssertTrue(message.contains("偏好已是 ChatGPT") && message.contains("设备销售区"))
+        XCTAssertFalse(app.buttons["native-setup"].exists)
         picker.click()
         app.menuItems["只有千问"].firstMatch.click()
         let proofread = app.popUpButtons["proofread"].firstMatch
@@ -124,16 +225,10 @@ final class LabUITests: XCTestCase {
         XCTAssertFalse(app.buttons["change-尝试选择系统 ChatGPT"].exists)
         let verdict = app.staticTexts["native-verdict"].firstMatch
         XCTAssertTrue((verdict.label + String(describing: verdict.value ?? "")).contains("Siri 和创作均显示千问"))
-        let retry = app.buttons["change-刷新当前用户的智能服务"].firstMatch
-        XCTAssertTrue(retry.waitForExistence(timeout: 4))
-        retry.click()
-        let approve = app.buttons["authorize"].firstMatch
-        XCTAssertTrue(approve.waitForExistence(timeout: 4))
-        XCTAssertFalse(approve.isEnabled)
-        app.typeKey(.escape, modifierFlags: [])
-        XCTAssertTrue(approve.waitForNonExistence(timeout: 4))
-        XCTAssertTrue(retry.exists)
-        print("PASS CH/A Qwen conflict offers only a separately confirmed session refresh")
+        XCTAssertFalse(app.buttons["change-刷新当前用户的智能服务"].exists)
+        XCTAssertFalse(app.buttons["native-setup"].exists)
+        XCTAssertTrue((next.label + String(describing: next.value ?? "")).contains("Not Now"))
+        print("PASS CH/A Qwen conflict suppresses setup and service refresh")
         let picture = XCTAttachment(data: app.windows.firstMatch.screenshot().pngRepresentation, uniformTypeIdentifier: "public.png")
         picture.name = "HarveyLab-mainland"
         picture.lifetime = .keepAlways

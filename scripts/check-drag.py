@@ -44,7 +44,7 @@ shutil.copytree("Sources/HarveyCore", work / "Sources/HarveyCore")
 ui = work / "Sources/HarveyMacAI"
 if lab:
     ui.mkdir()
-    for name in ["HarveyLab", "Plan", "Partner", "LabView", "NativeEditor", "DesktopFixture", "UserSession"]:
+    for name in ["HarveyLab", "Plan", "Partner", "LabView", "NativeEditor", "NativeSettings", "NativeChoice", "DesktopFixture", "UserSession", "SessionTrial"]:
         shutil.copyfile(f"Lab/{name}.swift", ui / f"{name}.swift")
     shutil.copyfile("Lab/DesktopTests.swift", mac / "UITests/LabUITests.swift")
 else:
@@ -65,8 +65,11 @@ if lab:
     args[-1:-1] = ["-resultBundlePath", str(result), "-only-testing:HarveyUITests/LabUITests/testConsentAndWindow",
                    "-only-testing:HarveyUITests/LabUITests/testStaleSession",
                    "-only-testing:HarveyUITests/LabUITests/testNativePreference",
-                   "-only-testing:HarveyUITests/LabUITests/testMainlandReadOnly"]
-test = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=300)
+                   "-only-testing:HarveyUITests/LabUITests/testMainlandReadOnly",
+                   "-only-testing:HarveyUITests/LabUITests/testSetupWindow",
+                   "-only-testing:HarveyUITests/LabUITests/testChoiceReview",
+                   "-only-testing:HarveyUITests/LabUITests/testSettingsNavigation"]
+test = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=400 if lab else 300)
 if lab:
     attachments = work / "attachments"
     saved = Path("dist/screens")
@@ -99,7 +102,8 @@ if lab:
                    "PASS actual close and Command-1 reopen", "PASS mainland read-only diagnosis",
                    "PASS Compose with Qwen", "PASS system editor and no alternate entry points",
                    "PASS stale user session requires confirmation", "PASS native preference fixture",
-                   "Executed 5 tests, with 0 failures"):
+                   "PASS CH/A Qwen conflict suppresses setup", "PASS settings navigation observation", "PASS standalone setup window",
+                   "PASS standalone choice and restore", "Executed 8 tests, with 0 failures"):
         if marker not in test.stdout:
             print(test.stdout[-2200:])
             raise SystemExit("Missing " + marker)

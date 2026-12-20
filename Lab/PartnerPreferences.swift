@@ -45,7 +45,7 @@ struct PartnerPreferences {
     }
 }
 
-#if !LAB_TEST && !SESSION_TRIAL
+#if !LAB_TEST && (!SESSION_TRIAL || NATIVE_SELECTION)
 extension PartnerPreferences: PartnerStore {
     func saveBackup(_ keep: Bool) -> Bool {
         guard getuid() != 0, getuid() == geteuid(), !CFPreferencesAppValueIsForced(receipt, app) else { return false }

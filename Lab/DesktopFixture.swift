@@ -17,6 +17,7 @@ private final class DesktopPartner: PartnerStore {
 }
 
 enum Hardware {
+    static var choiceStore: PartnerStore { DesktopPartner.shared }
     @MainActor static func writingSupport() -> WritingSupport { .supported }
     static func updatingProvider(_ baseline: Snapshot) -> Snapshot { read() }
 
@@ -41,6 +42,14 @@ enum Hardware {
         if CommandLine.arguments.contains("--partner-fixture") {
             snapshot.protection = .standard
             snapshot.readiness = .ineligible
+            snapshot.partner = DesktopPartner.shared.read()
+        }
+        if CommandLine.arguments.contains("--choice-fixture") {
+            snapshot.protection = .standard
+            snapshot.eligibility.readable = true
+            snapshot.eligibility.policy = .other
+            snapshot.eligibility.language = .matched
+            snapshot.sessionRegion = .other
             snapshot.partner = DesktopPartner.shared.read()
         }
         if CommandLine.arguments.contains("--cache-mismatch") {

@@ -41,15 +41,14 @@ enum Hardware {
         return s
     }
 
+    #if !SESSION_TRIAL
     static func read() -> Snapshot {
         var s = updatingProvider(Snapshot())
         s.protection = Protection(protectionText())
         inventory(&s)
-        #if !SESSION_TRIAL
         let bundle = Bundle.main.bundleURL
         s.regionAssetsOK = (try? Components.verify(bundle, scope: .region)) != nil
         s.locationAssetsOK = (try? Components.verify(bundle, scope: .location)) != nil
-        #endif
         return s
     }
 
@@ -85,6 +84,8 @@ enum Hardware {
         state.conflict = legacy != .missing || (!state.owned && [kext, service, folder].contains { $0 != .missing })
     }
 
+    #endif
+
     private static func readRegion() -> String? {
         let device = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPlatformExpertDevice"))
         guard device != 0 else { return nil }
@@ -94,6 +95,7 @@ enum Hardware {
         return value as? String
     }
 
+    #if !SESSION_TRIAL
     private static func protectionText() -> String {
         let process = Process(), pipe = Pipe()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/csrutil")
@@ -109,4 +111,5 @@ enum Hardware {
         process.waitUntilExit()
         return process.terminationStatus == 0 ? String(decoding: output, as: UTF8.self) : ""
     }
+    #endif
 }

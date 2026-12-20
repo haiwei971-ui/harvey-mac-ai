@@ -138,6 +138,11 @@ final class LabDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             NSApp.terminate(nil)
         })
         let win = NSWindow(contentViewController: NSHostingController(rootView: view))
+        #if HARVEY_UI_FIXTURE
+        if CommandLine.arguments.contains("--setup-view") {
+            win.contentViewController = NSHostingController(rootView: TrialView())
+        }
+        #endif
         win.title = "Harvey Siri Lab"
         win.styleMask = [.titled, .closable, .miniaturizable, .resizable]
         win.isReleasedWhenClosed = false

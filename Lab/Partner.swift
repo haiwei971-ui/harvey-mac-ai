@@ -129,11 +129,12 @@ protocol PartnerStore {
 }
 
 enum PartnerTransaction {
-    static func run(_ action: Change, expected: Partner, store: PartnerStore) -> Notice {
+    static func run(_ action: Change, expected: Partner, store: PartnerStore,
+                    stillValid: (Partner) -> Bool = { _ in true }) -> Notice {
         let changed = Notice(.warning, "提供方设置已变化，本次操作停止。请重新检测。")
         let uncertain = Notice(.failure, "无法确认提供方偏好已保存。请重新检测，并保留还原记录。")
         let cleanup = Notice(.warning, "还原记录尚未清除。请重新检测，不要重复切换。")
-        guard store.read() == expected else { return changed }
+        guard store.read() == expected, stillValid(expected) else { return changed }
         switch action {
         case .chooseChatGPT:
             guard expected.canChoose else { return changed }
@@ -141,6 +142,9 @@ enum PartnerTransaction {
             staged.backup = .qwen
             guard store.saveBackup(true), store.read() == staged else {
                 return Notice(.failure, "未能核实原偏好备份，未写入系统选择。请重新检测。")
+            }
+            guard stillValid(staged) else {
+                return Notice(.warning, "备份后系统状态变化或确认过期，未切换。已保留还原记录。")
             }
             guard store.select(.chatGPT) else { return uncertain }
             staged.selection = .chatGPT
@@ -151,11 +155,15 @@ enum PartnerTransaction {
             var restored = expected
             restored.selection = .qwen
             guard store.read() == restored else { return uncertain }
-            guard store.saveBackup(false), store.read().backup == .none else { return cleanup }
+            guard stillValid(restored) else { return cleanup }
+            restored.backup = .none
+            guard store.saveBackup(false), store.read() == restored else { return cleanup }
             return Notice(.info, "已读回原来的千问偏好，未开启扩展。")
         case .clearPartnerBackup:
             guard expected.backup == .qwen, expected.selection == .qwen else { return changed }
-            guard store.saveBackup(false), store.read().backup == .none else { return cleanup }
+            var cleared = expected
+            cleared.backup = .none
+            guard store.saveBackup(false), store.read() == cleared else { return cleanup }
             return Notice(.info, "已清除 Harvey 的偏好还原记录，未修改系统设置。")
         default: return changed
         }

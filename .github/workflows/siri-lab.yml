@@ -39,13 +39,13 @@ jobs:
       - run: python3 Lab/preflight.py .lab-vendor
       - name: Compile for 27.3 and test a read-only host fixture
         run: bash Lab/build.sh .lab-vendor
-      # Only the unprivileged standalone session trial. The full lab, vendor
-      # payloads, system preference writer and privileged helpers stay private.
-      - name: Archive the session-only test build for a physical Mac
+      # Only the standalone native choice trial. Privileged helpers and vendor
+      # components are excluded. Tests use an in-memory store.
+      - name: Archive native selection and restore for a physical Mac
         if: github.ref == 'refs/heads/experimental/siri-lab'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: HarveySession-arm64-trial
+          name: HarveySession-build17-native-choice-arm64
           path: |
             dist/session/HarveySession-arm64.zip
             dist/session/SHA256SUMS
@@ -55,4 +55,4 @@ jobs:
       - name: Report system acceptance separately from build success
         run: |
           echo '### Native ChatGPT on CH/A — unverified' >> "$GITHUB_STEP_SUMMARY"
-          echo 'Session-only trial for testing. No full Lab release. macOS must offer ChatGPT in both Siri and Compose.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Native preference trial with per-action review. No full Lab release. macOS must offer ChatGPT in both Siri and Compose.' >> "$GITHUB_STEP_SUMMARY"

@@ -2,7 +2,7 @@ import Foundation
 
 enum Edition {
     static let display = "0.2.0 Beta 3"
-    static let build = "15"
+    static let build = "17"
 }
 
 enum NoticeKind { case info, warning, failure, cancelled }
@@ -261,15 +261,13 @@ struct Acceptance: Equatable {
     var confirmed: Bool { verdict == .confirmed }
 }
 
-// One user service, three reasons. No route changes a region, device identity
-// or availability flag. Each route requires its own current UI observations.
+// A service reload can only reconcile an eligible, non-mainland configuration.
 enum SessionReason {
-    case cachedRegion, blockedSelection, changedProvider
+    case cachedRegion, changedProvider
 
     var title: String {
         switch self {
         case .cachedRegion: return "用户缓存仍指向大陆"
-        case .blockedSelection: return "两个入口仍是千问，尝试重载已选的 ChatGPT"
         case .changedProvider: return "让系统重新载入提供方"
         }
     }
@@ -277,7 +275,6 @@ enum SessionReason {
     var detail: String {
         switch self {
         case .cachedRegion: return "地区记录与用户缓存不一致。可以请求当前用户的智能服务重新读取配置。"
-        case .blockedSelection: return "仅尝试排除旧会话。系统仍有大陆策略信号，刷新不会解除地区限制。"
         case .changedProvider: return "系统记录已选择 ChatGPT，界面仍显示千问。刷新后需重新打开系统创作框。"
         }
     }
@@ -395,6 +392,30 @@ struct Snapshot: Equatable {
     var partner = Partner()
     var sessionRegion = SessionRegion.unknown
     var sessionMismatch: Bool { eligibility.policy == .other && sessionRegion == .mainland }
+    var canReviewSettings: Bool {
+        supported && !partner.restricted && !partner.access.stop &&
+            !eligibility.language.needsReview && !eligibility.externalBoot
+    }
+    // On CH/A 27.3 the "setUpChatGPT" link launched Qwen onboarding.
+    // Offer the shortcut only for an already visible, unblocked ChatGPT row.
+    func canOpenSetup(_ observation: Observation) -> Bool {
+        canReviewSettings && observation == .available && partner.chatGPT == .notBlocked &&
+            !eligibility.denied && eligibility.policy != .mainland && !sessionMismatch
+    }
+    func setupGuidance(_ observation: Observation) -> String {
+        if observation == .pending { return "ChatGPT 已列出但不可用。请核对系统限制和当前服务地区，勿重复刷新。" }
+        if observation == .qwen {
+            return "若出现 Qwen works with Mac and Siri，请选 Not Now。该授权同时涉及 Siri 和写作工具。系统没有列出 ChatGPT 时，请勿点 Next、刷新服务或重写偏好。"
+        }
+        return "当前系统没有列出 ChatGPT 扩展。请向 Apple 核实这台 Mac 的服务资格，无需更改账户或启动安全性。"
+    }
+    var setupHold: String {
+        if !supported { return "需要 macOS 27.3 或更高版本。" }
+        if eligibility.externalBoot { return "系统提示启动盘条件未满足。请核对 Apple 智能的系统要求。" }
+        if eligibility.language.needsReview { return "请核对系统语言与 Siri 的语言是否匹配。" }
+        if partner.access.denied { return "屏幕时间或管理设置限制了智能扩展或写作工具。" }
+        return "扩展偏好受管理，或系统限制无法确认。请先核对管理策略。"
+    }
     func reloadReason(_ observed: Observation, _ composer: ComposeProvider) -> SessionReason? {
         #if !SESSION_TRIAL
         guard regionAssetsOK && locationAssetsOK else { return nil }
@@ -408,14 +429,6 @@ struct Snapshot: Equatable {
         }
         guard composer == .qwen, partner.selection == .chatGPT,
               readiness == .ready || readiness == .ineligible else { return nil }
-        // App-only Foundation Models availability does not identify the Siri
-        // provider. This is a one-shot restart, never a retry of a denied write.
-        if observed == .qwen, region == .mainland, protection == .standard,
-           eligibility.policy == .mainland, eligibility.language == .matched,
-           partner.enabled == true, partner.chatGPT == .blocked, partner.qwen == .notBlocked,
-           partner.backup == .none, !owned, !installed, !startupFiles {
-            return .blockedSelection
-        }
         if regionOutsideMainland, eligibility.readable, eligibility.policy == .other,
            partner.chatGPT == .notBlocked, partner.enabled != nil, partner.backup != .invalid,
            observed == .enabled || observed == .qwen {
@@ -535,7 +548,7 @@ struct Snapshot: Equatable {
             return eligibility.language.rawValue + "。请让系统和 Siri 使用同一种受支持的语言，等待语言资源下载后重新检测。"
         case .serviceRegion:
             let detail = partner.selectionConflict ?? "系统记录将 ChatGPT 标为不可用。"
-            return detail + regionExplanation
+            return detail + regionExplanation + (check.observed == .qwen ? "若出现千问授权，请选 Not Now。" : "")
         case nil: break
         }
         switch check.observed {

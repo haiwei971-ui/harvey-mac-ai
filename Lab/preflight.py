@@ -21,18 +21,18 @@ def check(upstream):
     if platform.system() == "Darwin":
         check_probe()
     info = plistlib.loads((HERE / "Info.plist").read_bytes())
-    if info["LSMinimumSystemVersion"] != "27.3" or info["CFBundleVersion"] != "15":
+    if info["LSMinimumSystemVersion"] != "27.3" or info["CFBundleVersion"] != "17":
         raise ValueError("Mac target or build disagrees with Beta 3")
     workflow = (HERE.parent / ".github/workflows/siri-lab.yml").read_text()
     if "ref: " + MANIFEST["commit"] not in workflow or "repository: " + MANIFEST["repository"] not in workflow:
         raise ValueError("Pinned source differs from workflow")
     build = (HERE / "build.sh").read_text()
-    archive = "HarveySiriLab-0.2.0-beta.3-build.15-arm64"
+    archive = "HarveySiriLab-0.2.0-beta.3-build.17-arm64"
     plan = (HERE / "Plan.swift").read_text()
     if not all(check in text for check, text in [
         (archive + ".zip", build),
         ('static let display = "0.2.0 Beta 3"', plan),
-        ('static let build = "15"', plan), ("Beta 3  ·  Build 15", (HERE / "BetaNotes.txt").read_text())
+        ('static let build = "17"', plan), ("Beta 3  ·  Build 17", (HERE / "BetaNotes.txt").read_text())
     ]):
         raise ValueError("Beta package, notes and application version must agree")
     if "Lab/GPT" in build or "appintentsmetadataprocessor" in build:
