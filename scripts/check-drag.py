@@ -29,6 +29,7 @@ PRODUCT_BUNDLE_IDENTIFIER = org.example.dragfixture
 GENERATE_INFOPLIST_FILE = YES
 CODE_SIGN_IDENTITY = -
 CODE_SIGN_STYLE = Manual
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) HARVEY_UI_FIXTURE
 """)
 (mac / "UITests").mkdir()
 (mac / "Resources").mkdir()
@@ -92,6 +93,7 @@ for marker in ("PASS dragged the main window", "PASS Finder moved a temporary fi
         raise SystemExit("Missing " + marker)
 if lab:
     for marker in ("PASS cancel did not carry consent", "PASS busy close keeps progress visible",
+                   "PASS fixture actually checked both responses before close",
                    "PASS actual close and Command-1 reopen", "PASS mainland read-only diagnosis",
                    "PASS Compose with Qwen", "PASS system editor and no alternate entry points",
                    "Executed 3 tests, with 0 failures"):

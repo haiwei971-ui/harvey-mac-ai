@@ -53,7 +53,11 @@ struct LabView: View {
                         Text("Siri 与 ChatGPT").font(.title2.bold())
                         Text("\(Edition.display) (\(Edition.build))").font(.caption.weight(.medium)).foregroundStyle(.secondary)
                     }
+                    #if HARVEY_UI_FIXTURE
+                    Text("模拟界面 · 非真机验收结果").font(.callout.weight(.semibold)).foregroundStyle(.orange)
+                    #else
                     Text("仅核对 macOS 自带的 Siri 扩展与创作入口").font(.callout).foregroundStyle(.secondary)
+                    #endif
                 }
                 Spacer()
                 if model.busy { ProgressView().controlSize(.small) }
@@ -87,9 +91,12 @@ struct LabView: View {
             ScrollView {
                 if let s = model.state {
                     VStack(alignment: .leading, spacing: 14) {
-                        summary(s)
+                        if check.observed != .enabled { summary(s) }
                         settings(s)
-                        if check.observed == .enabled { verify }
+                        if check.observed == .enabled {
+                            verify
+                            summary(s)
+                        }
                         else if check.observed != .unchecked {
                             if s.supported { writingTools }
                             if check.observed.missingChatGPT && s.offersExperiment(check.observed) { experiments(s) }
@@ -239,8 +246,8 @@ struct LabView: View {
 
     private var verify: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label(check.confirmed ? "两项均已手动确认" : "在系统中验收（手动）",
-                  systemImage: check.confirmed ? "checkmark.circle.fill" : "checklist").font(.headline)
+            Text(check.confirmed ? "两项均已手动确认" : "在系统中验收（手动）").font(.headline)
+                .accessibilityIdentifier(check.confirmed ? "native-pass" : "native-incomplete")
             Text("唤起 Siri，说「问 ChatGPT，十二加七是多少？」核对答案 19 和来源。")
             Toggle("系统 Siri 已标明 ChatGPT 并返回正确回答", isOn: $model.evidence.siri)
             Divider()
