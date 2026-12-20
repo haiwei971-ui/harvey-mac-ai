@@ -2,7 +2,7 @@
 
 **原生接入尚未实现，暂不发布安装包。** 本分支只认可国行 Apple 芯片 Mac（macOS 27.3+）上由系统直接提供的 ChatGPT。系统设置必须能启用 ChatGPT 扩展，备忘录的系统创作框必须显示 Compose with ChatGPT，且两个入口都要返回真实结果。
 
-[系统接入条件](Lab/CONNECT.md) · [真机验收单](Lab/BETA.md) · [风险与还原](Lab/README.md) · [工程检查](https://github.com/haiwei971-ui/harvey-mac-ai/actions/workflows/siri-lab.yml?query=branch%3Aexperimental%2Fsiri-lab)
+[只读检查](Lab/READ-ONLY.md) · [系统接入条件](Lab/CONNECT.md) · [真机验收单](Lab/BETA.md) · [风险与还原](Lab/README.md) · [工程检查](https://github.com/haiwei971-ui/harvey-mac-ai/actions/workflows/siri-lab.yml?query=branch%3Aexperimental%2Fsiri-lab)
 
 Build 12 加入可还原的系统提供方偏好实验。仅当两个入口仍显示千问、扩展已关、系统偏好中 ChatGPT 的不可用标志明确为假等条件都满足时才提供。macOS 可能忽略或重置该偏好。此操作不会赋予服务资格、同意条款或开启扩展。
 

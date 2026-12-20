@@ -10,10 +10,33 @@ struct Partner: Equatable {
     }
     enum Backup { case none, qwen, invalid }
 
+    // A missing key is not a negative answer. Do not keep the raw value or
+    // unknown provider IDs. Only the last two states carry a usable flag.
+    enum Entry: String {
+        case noList = "未读到列表"
+        case badList = "列表格式异常"
+        case noEntry = "没有记录"
+        case badEntry = "记录格式异常"
+        case noFlag = "缺少标志"
+        case badFlag = "标志格式异常"
+        case blocked = "标记不可用"
+        case notBlocked = "未标记不可用"
+
+        var unavailable: Bool? {
+            switch self {
+            case .blocked: return true
+            case .notBlocked: return false
+            default: return nil
+            }
+        }
+    }
+
     var selection: Provider?
     var enabled: Bool?
-    var chatGPTUnavailable: Bool?
-    var qwenUnavailable: Bool?
+    var chatGPT = Entry.noList
+    var qwen = Entry.noList
+    var chatGPTUnavailable: Bool? { chatGPT.unavailable }
+    var qwenUnavailable: Bool? { qwen.unavailable }
     var restricted = false
     var backup = Backup.none
 
@@ -28,13 +51,18 @@ struct Partner: Equatable {
 
     static func parse(selection: Any?, settings: Any?, enabled: Any?, restricted: Bool, backup: Backup) -> Partner {
         let entries = settings as? [String: Any]
-        func unavailable(_ provider: Provider) -> Bool? {
-            let item = entries?[provider.rawValue] as? [String: Any]
-            return flag(item?["unavailable"])
+        func entry(_ provider: Provider) -> Entry {
+            guard settings != nil else { return .noList }
+            guard let entries else { return .badList }
+            guard let raw = entries[provider.rawValue] else { return .noEntry }
+            guard let item = raw as? [String: Any] else { return .badEntry }
+            guard let value = item["unavailable"] else { return .noFlag }
+            guard let blocked = flag(value) else { return .badFlag }
+            return blocked ? .blocked : .notBlocked
         }
         return Partner(selection: (selection as? String).flatMap(Provider.init(rawValue:)),
-                       enabled: flag(enabled), chatGPTUnavailable: unavailable(.chatGPT),
-                       qwenUnavailable: unavailable(.qwen), restricted: restricted, backup: backup)
+                       enabled: flag(enabled), chatGPT: entry(.chatGPT),
+                       qwen: entry(.qwen), restricted: restricted, backup: backup)
     }
 
     var canChoose: Bool {
@@ -49,8 +77,8 @@ struct Partner: Equatable {
     var summary: String {
         let which = selection?.title ?? "未知"
         let status = enabled.map { $0 ? "开" : "关" } ?? "未知"
-        let gpt = chatGPTUnavailable.map { $0 ? "标记不可用" : "未标记不可用" } ?? "未知"
-        return "偏好 " + which + " · 开关 " + status + " · ChatGPT " + gpt + (restricted ? " · 受限" : "")
+        return "偏好 " + which + " · 开关 " + status + " · ChatGPT " + chatGPT.rawValue +
+            " · 千问 " + qwen.rawValue + (restricted ? " · 受限" : "")
     }
 
     var recoveryHelp: String {

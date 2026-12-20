@@ -13,6 +13,8 @@
 
 ## 只有千问时
 
+如果旧命令只返回「状态未知」，请用[只读检查](READ-ONLY.md)区分未读到列表、没有 ChatGPT 项和缺少不可用标志。无需发送原始配置。检查结果不会打开或切换任何服务。
+
 ### Build 12 的提供方偏好实验
 
 系统设置和备忘录的实际界面优先。若系统已经列出 ChatGPT，直接按 Apple 的设置流程操作。若两处均显示千问，Harvey 会对照当前用户的[提供方记录](https://github.com/yushu-ing/MacOverseas/blob/v1.3.1/Sources/CompanionCore.swift#L1509-L1557)。历史选择、曾经启用的次数、当前服务资格相互独立。

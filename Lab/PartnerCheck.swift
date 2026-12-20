@@ -41,6 +41,19 @@ extension Checks {
         ]
         let disabled = Partner.parse(selection: chat, settings: stale, enabled: false, restricted: false, backup: .none)
         precondition(!disabled.canChoose && disabled.chatGPTUnavailable == true)
+        let diagnostics: [(Any?, Partner.Entry)] = [
+            (nil, .noList), ("private-test-value", .badList),
+            ([qwen: ["unavailable": false]], .noEntry), ([chat: ["private-test-value"]], .badEntry),
+            ([chat: ["enablementCount": 1]], .noFlag), ([chat: ["unavailable": "0"]], .badFlag),
+            (stale, .blocked), (sample, .notBlocked)
+        ]
+        for (settings, expected) in diagnostics {
+            let parsed = Partner.parse(selection: "private-test-value", settings: settings, enabled: 0, restricted: false, backup: .none)
+            precondition(parsed.chatGPT == expected && parsed.summary.contains("ChatGPT " + expected.rawValue))
+            precondition(!parsed.summary.contains("private-test-value") && !parsed.canChoose)
+            precondition(parsed.chatGPTUnavailable == nil || [.blocked, .notBlocked].contains(expected))
+        }
+        print("PASS 8 structured provider states without private preference contents")
         for bad in ["false" as Any, 2, -1, 0.1, 0.0, NSNull(), ["other": false]] {
             precondition(Partner.flag(bad) == nil)
         }
@@ -54,8 +67,9 @@ extension Checks {
             for off in [true, false, nil] as [Bool?] {
                 for blocked in [true, false, nil] as [Bool?] {
                     for managed in [true, false] {
+                        let entry: Partner.Entry = blocked.map { $0 ? .blocked : .notBlocked } ?? .noFlag
                         s.partner = Partner(selection: Device(rawValue: selection), enabled: off,
-                                            chatGPTUnavailable: blocked, qwenUnavailable: false, restricted: managed)
+                                            chatGPT: entry, qwen: .notBlocked, restricted: managed)
                         for observation in Observation.allCases {
                             for composer in ComposeProvider.allCases {
                                 let expected = selection == qwen && off == false && blocked == false && !managed &&

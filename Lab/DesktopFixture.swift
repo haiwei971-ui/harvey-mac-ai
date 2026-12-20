@@ -4,7 +4,7 @@ import Foundation
 private final class DesktopPartner: PartnerStore {
     static let shared = DesktopPartner()
     private let lock = NSLock()
-    private var state = Partner(selection: .qwen, enabled: false, chatGPTUnavailable: false, qwenUnavailable: false)
+    private var state = Partner(selection: .qwen, enabled: false, chatGPT: .notBlocked, qwen: .notBlocked)
     func read() -> Partner { lock.withLock { state } }
     func saveBackup(_ keep: Bool) -> Bool {
         lock.withLock { state.backup = keep ? .qwen : .none }
@@ -33,7 +33,7 @@ enum Hardware {
             snapshot.eligibility.readable = true
             snapshot.eligibility.policy = .mainland
             snapshot.sessionRegion = .mainland
-            snapshot.partner = Partner(selection: .chatGPT, enabled: false, chatGPTUnavailable: true, qwenUnavailable: false)
+            snapshot.partner = Partner(selection: .chatGPT, enabled: false, chatGPT: .blocked, qwen: .notBlocked)
         }
         if CommandLine.arguments.contains("--partner-fixture") {
             snapshot.protection = .standard

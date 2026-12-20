@@ -1,10 +1,12 @@
 """Offline checks. Exercise source and distribution guards without system changes."""
 import plistlib
+import platform
 import re
 import sys
 import tempfile
 from pathlib import Path
 from prepare import checked, HERE, MANIFEST, prepare
+from probe_check import check_probe
 
 
 def expect_rejection(path, name):
@@ -16,6 +18,8 @@ def expect_rejection(path, name):
 
 
 def check(upstream):
+    if platform.system() == "Darwin":
+        check_probe()
     info = plistlib.loads((HERE / "Info.plist").read_bytes())
     if info["LSMinimumSystemVersion"] != "27.3" or info["CFBundleVersion"] != "12":
         raise ValueError("Mac target or build disagrees with Beta 3")
