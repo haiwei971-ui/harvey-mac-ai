@@ -11,6 +11,7 @@ enum Hardware {
 
     static func read() -> Snapshot {
         var s = Snapshot()
+        s.partner = PartnerPreferences().read()
         s.region = Region(readRegion())
         s.protection = Protection(protectionText())
         // Only this single current-user preference. No account or location database.

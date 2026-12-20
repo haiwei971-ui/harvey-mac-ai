@@ -44,7 +44,7 @@ shutil.copytree("Sources/HarveyCore", work / "Sources/HarveyCore")
 ui = work / "Sources/HarveyMacAI"
 if lab:
     ui.mkdir()
-    for name in ["HarveyLab", "Plan", "LabView", "NativeEditor", "DesktopFixture"]:
+    for name in ["HarveyLab", "Plan", "Partner", "LabView", "NativeEditor", "DesktopFixture"]:
         shutil.copyfile(f"Lab/{name}.swift", ui / f"{name}.swift")
     shutil.copyfile("Lab/DesktopTests.swift", mac / "UITests/LabUITests.swift")
 else:
@@ -64,6 +64,7 @@ if lab:
     result = work / "Lab.xcresult"
     args[-1:-1] = ["-resultBundlePath", str(result), "-only-testing:HarveyUITests/LabUITests/testConsentAndWindow",
                    "-only-testing:HarveyUITests/LabUITests/testStaleSession",
+                   "-only-testing:HarveyUITests/LabUITests/testNativePreference",
                    "-only-testing:HarveyUITests/LabUITests/testMainlandReadOnly"]
 test = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=300)
 if lab:
@@ -97,7 +98,8 @@ if lab:
                    "PASS fixture actually checked both responses before close",
                    "PASS actual close and Command-1 reopen", "PASS mainland read-only diagnosis",
                    "PASS Compose with Qwen", "PASS system editor and no alternate entry points",
-                   "PASS stale user session requires confirmation", "Executed 4 tests, with 0 failures"):
+                   "PASS stale user session requires confirmation", "PASS native preference fixture",
+                   "Executed 5 tests, with 0 failures"):
         if marker not in test.stdout:
             print(test.stdout[-2200:])
             raise SystemExit("Missing " + marker)

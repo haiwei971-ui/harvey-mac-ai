@@ -149,6 +149,7 @@ struct Checks {
         domestic.readiness = .ineligible
         domestic.eligibility.readable = true
         try checkSessionReload(domestic)
+        checkPartner(domestic)
         let demo = LabModel()
         demo.state = domestic
         demo.evidence.observed = .qwen

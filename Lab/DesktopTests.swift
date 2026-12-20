@@ -2,6 +2,46 @@ import XCTest
 import AppKit
 
 final class LabUITests: XCTestCase {
+    @MainActor func testNativePreference() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--partner-fixture"]
+        app.launch()
+        let picker = app.popUpButtons["observation"].firstMatch
+        XCTAssertTrue(picker.waitForExistence(timeout: 10))
+        picker.click()
+        app.menuItems["只有千问"].firstMatch.click()
+        let choose = app.buttons["change-尝试选择系统 ChatGPT"].firstMatch
+        let restore = app.buttons["change-还原千问偏好"].firstMatch
+        let composer = app.popUpButtons["composer"].firstMatch
+        XCTAssertTrue(composer.waitForExistence(timeout: 5))
+        XCTAssertFalse(choose.exists)
+        composer.click()
+        app.menuItems["Qwen（千问）"].firstMatch.click()
+        XCTAssertTrue(choose.waitForExistence(timeout: 4))
+        XCTAssertFalse(restore.exists)
+        let authorize = app.buttons["authorize"].firstMatch
+        func approve(_ action: XCUIElement) {
+            action.click()
+            XCTAssertTrue(authorize.waitForExistence(timeout: 4))
+            XCTAssertFalse(authorize.isEnabled)
+            app.checkBoxes["consent"].firstMatch.click()
+            XCTAssertTrue(authorize.isEnabled)
+            authorize.click()
+            XCTAssertTrue(authorize.waitForNonExistence(timeout: 4))
+        }
+        approve(choose)
+        XCTAssertTrue(restore.waitForExistence(timeout: 5))
+        XCTAssertFalse(choose.exists)
+        XCTAssertFalse(app.staticTexts["native-pass"].exists)
+        approve(restore)
+        XCTAssertTrue(restore.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["native-pass"].exists)
+        app.typeKey("q", modifierFlags: .command)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 5))
+        print("PASS native preference fixture required separate confirmation and restored Qwen without acceptance")
+    }
+
     @MainActor func testStaleSession() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -71,6 +111,7 @@ final class LabUITests: XCTestCase {
         app.menuItems["Qwen（千问）"].firstMatch.click()
         let provider = app.staticTexts["compose-hint"].firstMatch
         XCTAssertTrue((provider.label + String(describing: provider.value ?? "")).contains("创作入口显示千问"))
+        XCTAssertFalse(app.buttons["change-尝试选择系统 ChatGPT"].exists)
         let picture = XCTAttachment(data: app.windows.firstMatch.screenshot().pngRepresentation, uniformTypeIdentifier: "public.png")
         picture.name = "HarveyLab-mainland"
         picture.lifetime = .keepAlways

@@ -2,7 +2,7 @@ import Foundation
 
 enum Edition {
     static let display = "0.2.0 Beta 3"
-    static let build = "11"
+    static let build = "12"
 }
 
 enum NoticeKind { case info, warning, failure, cancelled }
@@ -216,6 +216,18 @@ extension Notice {
     func verified(after action: Change, snapshot: Snapshot) -> Notice {
         guard kind == .info else { return self }
         switch action {
+        case .chooseChatGPT:
+            guard snapshot.partner.selection == .chatGPT, snapshot.partner.backup == .qwen,
+                  snapshot.partner.enabled == false, snapshot.partner.chatGPTUnavailable == false,
+                  !snapshot.partner.restricted else {
+                return Notice(.warning, "复查时未能确认偏好及还原记录。请重新检测，暂勿开启扩展。")
+            }
+            return self
+        case .restorePartner, .clearPartnerBackup:
+            guard snapshot.partner.selection == .qwen, snapshot.partner.backup == .none else {
+                return Notice(.warning, "复查时原偏好或还原记录已变化，请重新检测。")
+            }
+            return self
         case .reloadSession:
             if snapshot.sessionRegion == .mainland {
                 return Notice(.warning, "已请求刷新，但缓存仍指向大陆。请勿连续刷新。保存工作后可手动重启，再核对两个系统入口。")
@@ -233,6 +245,9 @@ extension Notice {
 }
 
 enum Change: String, Identifiable, CaseIterable {
+    case chooseChatGPT = "尝试选择系统 ChatGPT"
+    case restorePartner = "还原千问偏好"
+    case clearPartnerBackup = "清除偏好还原记录"
     case reloadSession = "刷新当前用户的智能服务"
     case install = "安装国行区码组件"
     case refresh = "刷新 Apple 智能资格"
@@ -241,9 +256,15 @@ enum Change: String, Identifiable, CaseIterable {
     case remove = "卸载区码组件与启动项"
 
     var id: Self { self }
-    var rollback: Bool { self == .remove || self == .restore }
+    var partnerChange: Bool { [.chooseChatGPT, .restorePartner, .clearPartnerBackup].contains(self) }
     var impact: String {
         switch self {
+        case .chooseChatGPT:
+            return "将当前用户的系统提供方偏好从千问改为 ChatGPT，先保存原选择。此偏好未经 Apple 公开支持，可能无效或被系统重置。不打开扩展，不发送内容。请先退出系统设置。"
+        case .restorePartner:
+            return "把当前用户的提供方偏好从 ChatGPT 改回千问。还原不会开启扩展，也不会修改登录状态。请先退出系统设置。"
+        case .clearPartnerBackup:
+            return "当前选择已是千问。仅删除 Harvey 保存的原选择记录，不改系统提供方。"
         case .reloadSession:
             return "只重启当前用户的 Apple 智能生成服务。正在进行的 Siri 请求或写作任务可能中断，请先保存工作。系统将自行决定可用的扩展，刷新不能更改地区资格。"
         case .install:
@@ -275,6 +296,7 @@ struct Snapshot: Equatable {
     var protection = Protection.unknown
     var readiness = Readiness.unknown
     var eligibility = Eligibility()
+    var partner = Partner()
     var sessionRegion = SessionRegion.unknown
     var sessionMismatch: Bool { eligibility.policy == .other && sessionRegion == .mainland }
     var providerHint: String {
@@ -305,12 +327,22 @@ struct Snapshot: Equatable {
         // A damaged component cannot strand recovery of the other component.
         if action == .restore { return locationStore && locationAssetsOK }
         if action == .remove { return owned && regionAssetsOK }
+        if action == .restorePartner { return partner.canRestore }
+        if action == .clearPartnerBackup { return partner.backup == .qwen && partner.selection == .qwen }
+        if action == .chooseChatGPT {
+            // A local Foundation Models error does not establish partner eligibility.
+            return observed == .qwen && composer == .qwen && partner.canChoose &&
+                !sessionMismatch && !eligibility.externalBoot && !eligibility.denied &&
+                !conflict && !inventoryUnknown && (protection == .standard || protection == .limited)
+        }
+        guard !partner.restricted else { return false }
         if action == .reloadSession {
             guard sessionMismatch, eligibility.readable, !eligibility.denied, readiness == .ready,
                   protection == .standard || protection == .limited, caution == nil else { return false }
             return (observed == .qwen && composer != .chatGPT) || (observed == .enabled && composer == .qwen)
         }
-        guard !sessionMismatch, composer != .chatGPT else { return false }
+        guard !sessionMismatch, composer != .chatGPT, partner.backup == .none,
+              partner.chatGPTUnavailable != false else { return false }
         guard !eligibility.externalBoot, !conflict, !inventoryUnknown, regionAssetsOK,
               readiness != .off, readiness != .pending, protection == .limited,
               observed == .absent || observed == .qwen else { return false }
@@ -352,8 +384,26 @@ struct Snapshot: Equatable {
         if check.composer == .chatGPT {
             return "两个系统入口显示不一致。请重新打开 Siri 设置核对扩展，本次不更改系统配置。"
         }
+        if partner.restricted {
+            return "检测到受管理或受限的偏好，已暂停切换。请在系统设置中核对智能扩展和写作工具限制。"
+        }
+        if partner.backup != .none {
+            return "请重新打开 Siri 设置核对扩展。偏好记录不代表系统已经启用 ChatGPT。"
+        }
         if sessionMismatch {
             return "系统地区资格与用户缓存的线索不一致。请先核对系统扩展，暂停新的区码和定位操作。"
+        }
+        if partner.chatGPTUnavailable == false {
+            if allows(.chooseChatGPT, observed: check.observed, composer: check.composer) {
+                return "两个入口均显示千问。系统偏好仍选中千问，ChatGPT 未标记为不可用，可单独确认尝试切换偏好。"
+            }
+            if check.observed == .qwen && partner.canChoose && check.composer == .unchecked {
+                return "请核对备忘录的 Compose 提供方。如果两处都显示千问，可检查是否适合切换偏好。"
+            }
+            return "系统记录中有 ChatGPT。请到 Siri 设置核对实际入口，扩展开启或状态不明时不会切换偏好。"
+        }
+        if partner.chatGPTUnavailable == true && protection == .standard {
+            return "SIP 已开启。系统记录将 ChatGPT 标为不可用，不能通过切换偏好开启。即使历史选择为 ChatGPT，也以系统入口为准。"
         }
         if eligibility.policy == .mainland && protection == .standard && check.observed == .qwen {
             return "SIP 已开启。系统地区策略与当前千问入口一致。刷新缓存不能切换提供方，无需重复校对或启用千问。"
@@ -379,6 +429,8 @@ struct Snapshot: Equatable {
          "设备端模型接口 · \(readiness.rawValue) (\(readiness.reason))",
          "系统资格线索 · \(eligibility.hint)",
          "扩展地区线索 · \(providerHint)",
+         "系统扩展记录 · \(partner.summary)",
+         "提供方还原记录 · \(partner.backup == .none ? "无" : (partner.backup == .qwen ? "存在" : "异常"))",
          "写作工具支持 (AppKit) · \(support.rawValue) · 手动校对 \(check.proofread.rawValue)",
          "本机记录 · \(ownershipLabel) · 定位备份目录 \(locationStore ? "存在" : "未确认")",
          "包内校验 · 区码 \(regionAssetsOK ? "通过" : "失败") · 定位 \(locationAssetsOK ? "通过" : "失败")",

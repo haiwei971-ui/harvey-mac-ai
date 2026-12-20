@@ -1,6 +1,7 @@
 import Foundation
 import CryptoKit
 import Darwin
+import AppKit
 
 enum Components {
     enum Scope { case all, region, location }
@@ -56,6 +57,12 @@ enum Components {
             return Notice(.warning, "系统或组件状态已改变，本次未执行。请核对新结果。")
         }
         switch change {
+        case .chooseChatGPT, .restorePartner, .clearPartnerBackup:
+            if change != .clearPartnerBackup,
+               !NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.systempreferences").isEmpty {
+                return Notice(.warning, "请先按 ⌘Q 退出系统设置，避免同时修改偏好。本次未写入。")
+            }
+            return PartnerTransaction.run(change, expected: current.partner, store: PartnerPreferences())
         case .reloadSession: return reloadUserService()
         case .install: return regionResult(BuiltInRegionSpoofRunner.run(.install), change)
         case .refresh: return regionResult(BuiltInRegionSpoofRunner.run(.refresh), change)

@@ -1,0 +1,106 @@
+import Foundation
+
+// macOS implementation details, not an API for listing or enabling extensions.
+// Only an exact, known selection is reversible. Don't retain other preference data.
+struct Partner: Equatable {
+    enum Provider: String {
+        case qwen = "com.apple.external.snowflake"
+        case chatGPT = "com.apple.openai.chatgpt"
+        var title: String { self == .chatGPT ? "ChatGPT" : "千问" }
+    }
+    enum Backup { case none, qwen, invalid }
+
+    var selection: Provider?
+    var enabled: Bool?
+    var chatGPTUnavailable: Bool?
+    var qwenUnavailable: Bool?
+    var restricted = false
+    var backup = Backup.none
+
+    // Do not coerce arbitrary numbers or strings to a permission or an off switch.
+    static func flag(_ value: Any?) -> Bool? {
+        guard let n = value as? NSNumber,
+              ["c", "s", "i", "l", "q", "B"].contains(String(cString: n.objCType)) else { return nil }
+        if n == 0 { return false }
+        if n == 1 { return true }
+        return nil
+    }
+
+    static func parse(selection: Any?, settings: Any?, enabled: Any?, restricted: Bool, backup: Backup) -> Partner {
+        let entries = settings as? [String: Any]
+        func unavailable(_ provider: Provider) -> Bool? {
+            let item = entries?[provider.rawValue] as? [String: Any]
+            return flag(item?["unavailable"])
+        }
+        return Partner(selection: (selection as? String).flatMap(Provider.init(rawValue:)),
+                       enabled: flag(enabled), chatGPTUnavailable: unavailable(.chatGPT),
+                       qwenUnavailable: unavailable(.qwen), restricted: restricted, backup: backup)
+    }
+
+    var canChoose: Bool {
+        !restricted && backup == .none && enabled == false && selection == .qwen &&
+        chatGPTUnavailable == false && qwenUnavailable != nil
+    }
+
+    var canRestore: Bool {
+        backup == .qwen && !restricted && enabled == false && selection == .chatGPT
+    }
+
+    var summary: String {
+        let which = selection?.title ?? "未知"
+        let status = enabled.map { $0 ? "开" : "关" } ?? "未知"
+        let gpt = chatGPTUnavailable.map { $0 ? "标记不可用" : "未标记不可用" } ?? "未知"
+        return "偏好 " + which + " · 开关 " + status + " · ChatGPT " + gpt + (restricted ? " · 受限" : "")
+    }
+
+    var recoveryHelp: String {
+        if backup == .invalid { return "还原记录格式异常，已停止更改。不会覆盖现有选择。" }
+        if selection == .qwen { return "当前偏好已是千问。可仅清除 Harvey 的本次还原记录。" }
+        if restricted { return "偏好受到管理或限制。无法写入，请保留还原记录。" }
+        if selection != .chatGPT { return "提供方已变更或不可读。不会覆盖当前选择。" }
+        if enabled != false { return "如需还原，请先在系统设置关闭扩展，再重新检测。不会自动关闭或转发请求。" }
+        return "可恢复为之前的千问偏好。还原不启用千问。"
+    }
+}
+
+// The write interface can express just the two provider IDs and our own receipt.
+// No method can edit availability, enablement, consent, region or account data.
+protocol PartnerStore {
+    func read() -> Partner
+    func saveBackup(_ keep: Bool) -> Bool
+    func select(_ provider: Partner.Provider) -> Bool
+}
+
+enum PartnerTransaction {
+    static func run(_ action: Change, expected: Partner, store: PartnerStore) -> Notice {
+        let changed = Notice(.warning, "提供方设置已变化，本次操作停止。请重新检测。")
+        let uncertain = Notice(.failure, "无法确认提供方偏好已保存。请重新检测，并保留还原记录。")
+        let cleanup = Notice(.warning, "还原记录尚未清除。请重新检测，不要重复切换。")
+        guard store.read() == expected else { return changed }
+        switch action {
+        case .chooseChatGPT:
+            guard expected.canChoose else { return changed }
+            var staged = expected
+            staged.backup = .qwen
+            guard store.saveBackup(true), store.read() == staged else {
+                return Notice(.failure, "未能核实原偏好备份，未写入系统选择。请重新检测。")
+            }
+            guard store.select(.chatGPT) else { return uncertain }
+            staged.selection = .chatGPT
+            guard store.read() == staged else { return uncertain }
+            return Notice(.info, "已读回 ChatGPT 偏好，尚未启用。请重新打开 Siri 设置，查看是否出现 ChatGPT，并由你决定是否开启。")
+        case .restorePartner:
+            guard expected.canRestore, store.select(.qwen) else { return uncertain }
+            var restored = expected
+            restored.selection = .qwen
+            guard store.read() == restored else { return uncertain }
+            guard store.saveBackup(false), store.read().backup == .none else { return cleanup }
+            return Notice(.info, "已读回原来的千问偏好，未开启扩展。")
+        case .clearPartnerBackup:
+            guard expected.backup == .qwen, expected.selection == .qwen else { return changed }
+            guard store.saveBackup(false), store.read().backup == .none else { return cleanup }
+            return Notice(.info, "已清除 Harvey 的偏好还原记录，未修改系统设置。")
+        default: return changed
+        }
+    }
+}

@@ -6,19 +6,28 @@ private struct ConsentView: View {
     let item: Proposal
     @State private var consent = false
     private var sessionOnly: Bool { item.change == .reloadSession }
+    private var detail: String {
+        if item.change.partnerChange { return "只改当前用户的选项或 Harvey 还原记录，无需管理员密码。请核对本次操作。" }
+        if sessionOnly { return "仅本次有效。无需密码，不更改系统资格、区码或定位，也不会自动重试。" }
+        return "仅本次有效。系统组件来自 MacOverseas 和 enableMacosAI。若需要密码，请仅在 macOS 系统授权窗口中输入。"
+    }
+    private var acknowledgement: String {
+        if item.change.partnerChange { return "已了解影响，仅确认本次操作" }
+        return sessionOnly ? "已保存工作，同意中断当前智能任务" : "已了解影响，已做好备份，仅确认此项"
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Label(item.change.rawValue, systemImage: "exclamationmark.triangle.fill")
                 .symbolRenderingMode(.multicolor).font(.title2.bold())
             Text(item.change.impact).fixedSize(horizontal: false, vertical: true)
-            Text(sessionOnly ? "仅本次有效。无需密码，不更改系统资格、区码或定位，也不会自动重试。" : "仅本次有效。系统组件来自 MacOverseas 和 enableMacosAI。若需要密码，请仅在 macOS 系统授权窗口中输入。")
+            Text(detail)
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            Toggle(sessionOnly ? "已保存工作，同意中断当前智能任务" : "已了解影响，已做好备份，仅确认此项", isOn: $consent)
+            Toggle(acknowledgement, isOn: $consent)
                 .accessibilityIdentifier("consent")
             HStack {
                 Spacer()
                 Button("取消") { model.proposal = nil }.keyboardShortcut(.cancelAction)
-                Button(sessionOnly ? "仅刷新本次" : "继续并请求授权", role: .destructive) {
+                Button(item.change.partnerChange ? "确认本次更改" : (sessionOnly ? "仅刷新本次" : "继续并请求授权"), role: .destructive) {
                     model.confirm(item, consented: consent)
                 }.disabled(!consent).accessibilityIdentifier("authorize")
             }
@@ -57,7 +66,7 @@ struct LabView: View {
                     #if HARVEY_UI_FIXTURE
                     Text("模拟界面 · 非真机验收结果").font(.callout.weight(.semibold)).foregroundStyle(.orange)
                     #else
-                    Text("仅核对 macOS 自带的 Siri 扩展与创作入口").font(.callout).foregroundStyle(.secondary)
+                    Text("macOS 原生扩展 · 需在系统界面确认").font(.callout).foregroundStyle(.secondary)
                     #endif
                 }
                 Spacer()
@@ -75,6 +84,8 @@ struct LabView: View {
                             Button("继续等待") { model.closeRequested = false }
                             Button("仍然退出", role: .destructive, action: quitAnyway)
                         }
+                    } else if action.partnerChange {
+                        Text("正在核对当前用户的偏好和还原记录。无需输入密码。")
                     } else if action == .reloadSession {
                         Text("正在等待当前用户的智能服务响应。无需输入密码。")
                     } else {
@@ -96,6 +107,9 @@ struct LabView: View {
                     VStack(alignment: .leading, spacing: 14) {
                         if check.observed != .enabled { summary(s) }
                         settings(s)
+                        if s.partner.backup != .none || s.allows(.chooseChatGPT, observed: check.observed, composer: check.composer) {
+                            partnerOptions(s)
+                        }
                         if check.observed == .enabled { verify }
                         if s.allows(.reloadSession, observed: check.observed, composer: check.composer) {
                             sessionReload(s)
@@ -148,6 +162,7 @@ struct LabView: View {
                     GridRow { Text("包内校验"); Text("区码 \(s.regionAssetsOK ? "通过" : "异常") · 定位 \(s.locationAssetsOK ? "通过" : "异常")") }
                     GridRow { Text("系统资格线索"); Text(s.eligibility.hint) }
                     GridRow { Text("扩展地区线索"); Text(s.providerHint).fixedSize(horizontal: false, vertical: true) }
+                    GridRow { Text("系统扩展记录"); Text(s.partner.summary).fixedSize(horizontal: false, vertical: true) }
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
             } label: {
                 Text("检测详情").font(.callout.weight(.medium))
@@ -229,6 +244,23 @@ struct LabView: View {
             Text(check.composer.hint).font(.callout).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("compose-hint")
         }
+    }
+
+    private func partnerOptions(_ state: Snapshot) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Label("系统提供方偏好", systemImage: "switch.2").font(.headline)
+            Text(state.partner.summary).font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if state.partner.backup == .none {
+                Text("实验功能。只尝试修改当前用户的选择，保留原值。扩展开关保持关闭，能否启用由 macOS 决定。")
+                    .fixedSize(horizontal: false, vertical: true)
+                option(.chooseChatGPT, state)
+            } else {
+                Text(state.partner.recoveryHelp).fixedSize(horizontal: false, vertical: true)
+                if state.partner.canRestore { option(.restorePartner, state) }
+                if state.allows(.clearPartnerBackup, observed: check.observed) { option(.clearPartnerBackup, state) }
+            }
+        }.card()
     }
 
     private func sessionReload(_ state: Snapshot) -> some View {

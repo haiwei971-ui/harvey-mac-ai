@@ -24,7 +24,7 @@ flags=(-swift-version 5 -target "$target" -O -whole-module-optimization)
 xcrun swiftc "${flags[@]}" "$prepared/LocationCore.swift" "$prepared/main.swift" -o "$helper"
 codesign --force --sign - --identifier io.github.haiwei971-ui.harvey-siri-lab.location --options runtime "$helper"
 python3 Lab/prepare.py pin "$prepared" "$helper"
-files=(Lab/{Plan,Hardware,HarveyLab,LabView,NativeEditor,Operations}.swift "$prepared/Engine.swift" "$prepared/Pins.swift")
+files=(Lab/{Plan,Partner,PartnerPreferences,Hardware,HarveyLab,LabView,NativeEditor,Operations}.swift "$prepared/Engine.swift" "$prepared/Pins.swift")
 xcrun swiftc "${flags[@]}" -parse-as-library "${files[@]}" -o "$bin"
 codesign --force --sign - --options runtime "$app"
 codesign --verify --strict "$app"
@@ -36,7 +36,7 @@ for f in "$bin" "$helper"; do
 done
 if [[ "${GITHUB_ACTIONS:-}" = true && "${RUNNER_ENVIRONMENT:-}" = github-hosted ]]; then
   # Never call the real mutation adapter on CI. Probe a disposable copy.
-  xcrun swiftc -D LAB_TEST -swift-version 5 -parse-as-library "${files[@]}" Lab/Check.swift -o "$work/check"
+  xcrun swiftc -D LAB_TEST -swift-version 5 -parse-as-library "${files[@]}" Lab/Check.swift Lab/PartnerCheck.swift -o "$work/check"
   xcrun swiftc -swift-version 5 -parse-as-library "$prepared/LocationCore.swift" Lab/RecoveryCheck.swift -o "$work/recovery"
   "$work/recovery"
   ditto "$app" "$work/fixture.app"
@@ -44,11 +44,12 @@ if [[ "${GITHUB_ACTIONS:-}" = true && "${RUNNER_ENVIRONMENT:-}" = github-hosted 
   grep -q '^PASS mainland 27.3 no writes' "$work/check.log"
   grep -q '^PASS 120 native cases' "$work/check.log"
   grep -q '^PASS 900 policy/cache/UI cases' "$work/check.log"
+  grep -q '^PASS 1620 native selection gates' "$work/check.log"
   grep -q '^PASS read-only host window' "$work/check.log"
 fi
 mkdir -p dist
 python3 Lab/verification.py "$app"
-archive="HarveySiriLab-0.2.0-beta.3-build.11-arm64.zip"
+archive="HarveySiriLab-0.2.0-beta.3-build.12-arm64.zip"
 ditto -c -k --keepParent "$app" "$work/$archive"
 ditto -x -k "$work/$archive" "$work/out"
 copy="$work/out/Harvey Siri Lab.app"
