@@ -31,13 +31,21 @@ from pathlib import Path
 import subprocess, sys
 p = Path(sys.argv[1])
 payload = p.read_bytes()
-assert b"com.apple.generativeexperiencesd" in payload and b"/bin/launchctl" in payload
+# Swift can pack a short path into instruction immediates. The host suite
+# checks the exact URL and argument list produced by UserSession.command.
+if b"com.apple.generativeexperiencesd" not in payload:
+    raise ValueError("Missing user session service in trial")
+if not Path("Lab/UserSession.swift").read_text().count('URL(fileURLWithPath: "/bin/launchctl")') == 1:
+    raise ValueError("Unexpected session executable")
 for key in [b"BuiltInRegionSpoofRunner", b"BuiltInLocationRunner", b"MacLocationHelper", b"MacQwenBridgeHelper",
             b"AuthorizationExecuteWithPrivileges", b"with administrator privileges", b"/usr/bin/osascript", b"api.openai.com"]:
     if key in payload:
         raise ValueError("Unexpected trial dependency " + str(key))
-if "CFPreferencesSet" in subprocess.check_output(["xcrun","nm","-u",str(p)], text=True):
+symbols = subprocess.check_output(["xcrun","nm","-u",str(p)], text=True)
+if "CFPreferencesSet" in symbols:
     raise ValueError("System preference writer linked into trial")
+if not any(x in symbols for x in ["NSTask", "ProcessC"]):
+    raise ValueError("Missing process launcher in trial")
 PY
 archive="HarveySession-arm64.zip"
 ditto -c -k --keepParent "$app" "$work/$archive"

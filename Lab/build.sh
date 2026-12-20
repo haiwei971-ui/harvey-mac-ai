@@ -46,6 +46,7 @@ if [[ "${GITHUB_ACTIONS:-}" = true && "${RUNNER_ENVIRONMENT:-}" = github-hosted 
   grep -q '^PASS 144 native cases' "$work/check.log"
   grep -q '^PASS 4320 policy/cache/UI cases' "$work/check.log"
   grep -q '^PASS 720 session retry cases' "$work/check.log"
+  grep -q '^PASS session command targets one GUI user' "$work/check.log"
   grep -q '^PASS 1944 native selection gates' "$work/check.log"
   grep -q '^PASS 8 structured provider states' "$work/check.log"
   grep -q '^PASS CH/A blocked ChatGPT' "$work/check.log"

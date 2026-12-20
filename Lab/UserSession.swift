@@ -2,6 +2,11 @@ import Foundation
 import Darwin
 
 enum UserSession {
+    static func command(for uid: uid_t) -> (executable: URL, arguments: [String])? {
+        guard uid != 0 else { return nil }
+        return (URL(fileURLWithPath: "/bin/launchctl"),
+                ["kickstart", "-k", "gui/\(uid)/com.apple.generativeexperiencesd"])
+    }
     // Share one cooldown between the trial and the lab. Store only the time of
     // an attempt, never the settings, prompts, answers, region, or account.
     static let stamp = "HarveySessionAttemptV1"
@@ -48,10 +53,10 @@ enum UserSession {
     private static func reloadUserService() -> Notice {
         let uid = getuid()
         let rejected = Notice(.failure, "系统未接受本次用户服务刷新。请保留现有配置，勿重复尝试或提升权限。")
-        guard uid != 0, uid == geteuid() else { return rejected }
+        guard uid == geteuid(), let command = Self.command(for: uid) else { return rejected }
         let task = Process()
-        task.executableURL = URL(fileURLWithPath: "/bin/launchctl")
-        task.arguments = ["kickstart", "-k", "gui/\(uid)/com.apple.generativeexperiencesd"]
+        task.executableURL = command.executable
+        task.arguments = command.arguments
         task.environment = ["PATH": "/usr/bin:/bin"]
         task.standardInput = FileHandle.nullDevice
         task.standardOutput = FileHandle.nullDevice

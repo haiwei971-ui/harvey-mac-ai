@@ -6,6 +6,13 @@ import AppKit
 @main
 struct Checks {
     @MainActor static func checkProviderReload(_ base: Snapshot) {
+        precondition(UserSession.command(for: 0) == nil)
+        for uid in [uid_t(501), uid_t(502)] {
+            let command = UserSession.command(for: uid)!
+            precondition(command.executable.path == "/bin/launchctl")
+            precondition(command.arguments == ["kickstart", "-k", "gui/\(uid)/com.apple.generativeexperiencesd"])
+        }
+        print("PASS session command targets one GUI user, rejects root, no service operations executed")
         var conflict = base
         conflict.partner = Partner(selection: .chatGPT, enabled: true, chatGPT: .blocked, qwen: .notBlocked)
         conflict.eligibility.policy = .mainland
