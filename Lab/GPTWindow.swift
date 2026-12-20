@@ -204,7 +204,7 @@ private struct GPTWorkspaceView: View {
                                 }
                         }
                         Text(route.warning).font(.callout).foregroundStyle(.secondary)
-                        Text("Siri 口令：Ask Harvey Siri Lab。也可以在快捷指令中搜索 Ask Harvey GPT。")
+                        Text("在快捷指令中搜索 Ask Harvey GPT 或 Write with Harvey GPT。")
                             .font(.callout).textSelection(.enabled)
                     } else {
                         Picker("选择连接方式", selection: $work.useAPI) {

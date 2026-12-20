@@ -2,6 +2,12 @@ import Foundation
 import Darwin
 
 enum GPTShortcut {
+    #if LAB_TEST
+    // The disposable executable has no path to a user's Shortcuts database.
+    static let command = Bundle.main.executableURL!.deletingLastPathComponent().appendingPathComponent("fixture-shortcuts")
+    #else
+    static let command = URL(fileURLWithPath: "/usr/bin/shortcuts")
+    #endif
     static let name = "Harvey ChatGPT"
     static func resolve(_ listing: String) throws -> UUID {
         let matches = listing.split(whereSeparator: \.isNewline).filter { $0.hasPrefix(name + " (") && $0.hasSuffix(")") && $0.count == name.count + 39 }
@@ -21,7 +27,7 @@ enum GPTShortcut {
     // No shell, argv prompts, file copies, pasteboard reads or logging. Service
     // callers are never blocked while waiting for Shortcuts to finish.
     static func invoke(_ args: [String], input: String, seconds: Int,
-                       executable: URL = URL(fileURLWithPath: "/usr/bin/shortcuts")) async throws -> String {
+                       executable: URL = command) async throws -> String {
         try Task.checkCancellation()
         let process = Process()
         let incoming = Pipe(), outgoing = Pipe()

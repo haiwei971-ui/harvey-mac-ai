@@ -7,7 +7,7 @@
 | 入口 | 如何启动 | 提供方 |
 | --- | --- | --- |
 | Apple 自带的 Siri 和写作工具 | 系统设置中启用 ChatGPT，选中文本后打开系统「创作」 | 以 Apple 显示的名称和实际回答来源为准 |
-| Harvey 的 Siri 动作 | 运行 Ask Harvey GPT，或用 Siri 说出快捷指令名 | 你显式连接的指令或 OpenAI API |
+| Harvey 的 Siri 动作 | 运行 Ask Harvey GPT 或 Write with Harvey GPT | 你显式连接的指令或 OpenAI API |
 | Harvey 的选区服务 | 右键 → Services（服务）→ Harvey GPT | 与 Harvey 的 Siri 动作使用同一连接 |
 
 若系统创作框仍写着 **Compose with Qwen**，系统入口仍指向千问。Harvey 不替换该弹窗，也不会拦截千问流量。Apple 对[千问的适用条件](https://support.apple.com/zh-cn/guide/mac-help/iph0193a9d54/mac)及[ChatGPT 的可用地区](https://support.apple.com/guide/mac-help/turn-on-chatgpt-mchlfc5cf131/mac)有单独说明。
@@ -39,7 +39,8 @@
 ## 运行和验收
 
 - **Siri**　先在快捷指令的动作库搜索 Ask Harvey GPT 或「询问 Harvey GPT」，添加到新指令。把问题设为「每次询问」，接「显示结果」，命名为「问哈维」。手动运行一次，再对 Siri 说「问哈维」。英文也可试 “Ask Harvey Siri Lab”。动作要求解锁和确认，系统可能限制临时签名 App 的动作发现或执行。若动作不可见，方式 A 的个人指令仍可独立测试。
-- **写作**　在备忘录选中「明天下午三点开会，请给同事写一封简短邀请函」，右键选择 Services → Harvey GPT → Compose。也可从当前 App 的「服务」菜单打开。检查原文及要求，点「预览发送」，核对目的地和完整问题。取消时不发送。得到结果后确认时间，再复制粘贴。原文不会被自动替换。若服务未出现，在「系统设置 → 键盘 → 键盘快捷键 → 服务」检查是否启用。部分应用不支持服务。
+- **用 Siri 写作**　新建快捷指令，添加 Write with Harvey GPT 或「用 Harvey GPT 写作」。选择创作、润色、摘要或翻译，原文设为「每次询问」，后接「显示结果」。命名为「哈维写作」，首次手动确认后再用 Siri 唤起。也可试说 “Write with Harvey Siri Lab”。若用于处理选区，请让快捷指令接收文本，并把原文设为「快捷指令输入」。请在确认之前核对输入，动作会返回文本给下一步。
+- **右键写作**　在备忘录选中「明天下午三点开会，请给同事写一封简短邀请函」，右键选择 Services → Harvey GPT → Compose。也可从当前 App 的「服务」菜单打开。检查原文及要求，点「预览发送」，核对目的地和完整问题。取消时不发送。得到结果后确认时间，再复制粘贴。原文不会被自动替换。若服务未出现，在「系统设置 → 键盘 → 键盘快捷键 → 服务」检查是否启用。部分应用不支持服务。
 - **系统原生验收**　从「打开 Siri 设置」查看系统扩展。仅当系统显示 ChatGPT 时，按 [OpenAI 设置说明](https://help.openai.com/en/articles/10269382-setting-up-chatgpt-with-apple-intelligence) 启用。可打开「系统写作面板」查看 macOS 实际提供的 Compose。选择 ChatGPT 后还要取得标明来源的真实结果才能勾选。Harvey 的独立结果不会写入这两项验收。
 
 仅发送你愿意共享的文本。超时或取消只能停止本机等待，不能保证撤销已经发出的请求。关闭「提问与写作」会清空本窗口内容。其他 App 和系统剪贴板中已有的副本不受影响。

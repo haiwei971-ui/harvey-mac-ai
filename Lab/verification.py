@@ -28,14 +28,20 @@ def verify(app):
     if b"harveyWrite:userData:error:" not in (c/"MacOS/HarveySiriLab").read_bytes():
         raise ValueError("Missing service handler")
     metadata = json.loads((resources / "Metadata.appintents/extract.actionsdata").read_bytes())
-    intent = metadata["actions"].get("AskHarveyGPT", {})
-    if (not intent.get("isDiscoverable") or not intent.get("isAuthPolExplicit")
-            or not intent.get("outputType") or [p["name"] for p in intent.get("parameters", [])] != ["question"]):
-        raise ValueError("Missing Siri action, question, output or authentication")
-    phrases = {phrase["key"] for item in metadata["autoShortcuts"]
-               if item["actionIdentifier"] == "AskHarveyGPT" for phrase in item["phraseTemplates"]}
-    if phrases != {"Ask ${applicationName}"}:
-        raise ValueError("No Siri invocation phrase")
+    phrases = set()
+    for identifier, parameters, trigger in [
+        ("AskHarveyGPT", {"question"}, "Ask ${applicationName}"),
+        ("WriteWithHarveyGPT", {"operation", "sourceText"}, "Write with ${applicationName}")
+    ]:
+        intent = metadata["actions"].get(identifier, {})
+        if (not intent.get("isDiscoverable") or not intent.get("isAuthPolExplicit")
+                or not intent.get("outputType") or {p["name"] for p in intent.get("parameters", [])} != parameters):
+            raise ValueError("Missing parameters, output or authentication for " + identifier)
+        for_action = {phrase["key"] for item in metadata["autoShortcuts"]
+                      if item["actionIdentifier"] == identifier for phrase in item["phraseTemplates"]}
+        if for_action != {trigger}:
+            raise ValueError("No Siri invocation phrase for " + identifier)
+        phrases.add(trigger)
     for language in ("en", "zh-Hans"):
         folder = resources / (language + ".lproj")
         labels = plistlib.loads((folder/"ServicesMenu.strings").read_bytes())
@@ -43,9 +49,11 @@ def verify(app):
             raise ValueError("Incomplete service labels")
         shortcuts = plistlib.loads((folder / "AppShortcuts.strings").read_bytes())
         localized = plistlib.loads((folder / "Localizable.strings").read_bytes())
-        if not phrases <= set(shortcuts) or not {"Ask Harvey GPT", "Question", "What would you like to ask?"} <= set(localized):
+        required = {"Ask Harvey GPT", "Question", "What would you like to ask?",
+                    "Write with Harvey GPT", "Source text", "Writing task", "What text should I work on?"}
+        if not phrases <= set(shortcuts) or not required <= set(localized):
             raise ValueError("Incomplete localized shortcut")
-    print("PASS AskHarveyGPT metadata, four input-only Services and two languages")
+    print("PASS AskHarveyGPT and WriteWithHarveyGPT metadata, four input-only Services and two languages")
     icons = (c / "Resources/HarveyLab.icns").read_bytes()
     if icons[:4] != b"icns" or struct.unpack(">I", icons[4:8])[0] != len(icons):
         raise ValueError("Invalid icon")

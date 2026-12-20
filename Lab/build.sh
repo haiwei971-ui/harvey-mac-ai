@@ -71,6 +71,21 @@ if [[ "${GITHUB_ACTIONS:-}" = true && "${RUNNER_ENVIRONMENT:-}" = github-hosted 
   # Never call the real mutation adapter on CI. Probe a disposable copy.
   /usr/bin/shortcuts list --help 2>&1 | grep -- '--show-identifiers'
   /usr/bin/shortcuts run --help 2>&1 | grep -- '--output-type'
+  cat > "$work/fixture-shortcuts" <<'END'
+#!/bin/bash
+set -eu
+identifier=8418B60A-D7A0-4B29-9DF6-EDB1606E77E0
+if [[ "$*" == "list --show-identifiers" ]]; then
+    printf 'Harvey ChatGPT (%s)\n' "$identifier"
+elif [[ "$#" == 4 && "$*" == "run $identifier --output-type public.utf8-plain-text" ]]; then
+    echo invoked >> "$0.calls"
+    printf 'fixture reply\n'
+    /bin/cat
+else
+    exit 2
+fi
+END
+  chmod 700 "$work/fixture-shortcuts"
   xcrun swiftc -D LAB_TEST -swift-version 5 -parse-as-library "${files[@]}" Lab/Check.swift Lab/GPTChecks.swift -o "$work/check"
   xcrun swiftc -swift-version 5 -parse-as-library "$prepared/LocationCore.swift" Lab/RecoveryCheck.swift -o "$work/recovery"
   "$work/recovery"
@@ -78,6 +93,9 @@ if [[ "${GITHUB_ACTIONS:-}" = true && "${RUNNER_ENVIRONMENT:-}" = github-hosted 
   "$work/check" "$work/fixture.app" --window | tee "$work/check.log"
   grep -q "^PASS four Services preview only" "$work/check.log"
   grep -q "^PASS real AppIntent rejects unbound" "$work/check.log"
+  grep -q "^PASS writing AppIntent rejects unbound" "$work/check.log"
+  grep -q "^PASS selected text round-trip" "$work/check.log"
+  test "$(cat "$work/fixture-shortcuts.calls")" = invoked
   grep -q '^PASS mainland 27.3 no writes' "$work/check.log"
   grep -q '^PASS read-only host window' "$work/check.log"
 fi

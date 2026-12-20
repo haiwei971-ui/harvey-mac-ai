@@ -5,3 +5,15 @@
 "Send one question to the destination you connected in Harvey Siri Lab." = "Send one question to the destination you connected in Harvey Siri Lab.";
 "Send this question to the linked Harvey ChatGPT shortcut? Its actions may share text." = "Send this question to the linked Harvey ChatGPT shortcut? Its actions may share text.";
 "Send this question to OpenAI API (gpt-5.4-mini)? API charges may apply." = "Send this question to OpenAI API (gpt-5.4-mini)? API charges may apply.";
+"Write with Harvey GPT" = "Write with Harvey GPT";
+"Compose, polish, summarize or translate text with your linked destination." = "Compose, polish, summarize or translate text with your linked destination.";
+"Writing task" = "Writing task";
+"Compose" = "Compose";
+"Polish" = "Polish";
+"Summarize" = "Summarize";
+"Translate" = "Translate";
+"Source text" = "Source text";
+"What text should I work on?" = "What text should I work on?";
+"${operation} ${sourceText}" = "${operation} ${sourceText}";
+"Send this text to the linked Harvey ChatGPT shortcut for writing? Its actions may share text." = "Send this text to the linked Harvey ChatGPT shortcut for writing? Its actions may share text.";
+"Send this text to OpenAI API (gpt-5.4-mini) for writing? API charges may apply." = "Send this text to OpenAI API (gpt-5.4-mini) for writing? API charges may apply.";

@@ -5,3 +5,15 @@
 "Send one question to the destination you connected in Harvey Siri Lab." = "发送一个问题给你在 Harvey Siri Lab 绑定的服务。";
 "Send this question to the linked Harvey ChatGPT shortcut? Its actions may share text." = "将这个问题交给已绑定的 Harvey ChatGPT 快捷指令吗？其中的动作可能会发送文本。";
 "Send this question to OpenAI API (gpt-5.4-mini)? API charges may apply." = "将这个问题发送到 OpenAI API（gpt-5.4-mini）吗？将按 API 用量计费。";
+"Write with Harvey GPT" = "用 Harvey GPT 写作";
+"Compose, polish, summarize or translate text with your linked destination." = "使用已连接的服务创作、润色、摘要或翻译。";
+"Writing task" = "写作任务";
+"Compose" = "创作";
+"Polish" = "润色";
+"Summarize" = "摘要";
+"Translate" = "翻译";
+"Source text" = "原文";
+"What text should I work on?" = "需要处理什么文本？";
+"${operation} ${sourceText}" = "${operation} ${sourceText}";
+"Send this text to the linked Harvey ChatGPT shortcut for writing? Its actions may share text." = "将本次写作素材交给已绑定的 Harvey ChatGPT 快捷指令吗？其中的动作可能会发送文本。";
+"Send this text to OpenAI API (gpt-5.4-mini) for writing? API charges may apply." = "将本次写作素材发送到 OpenAI API（gpt-5.4-mini）吗？将按 API 用量计费。";
