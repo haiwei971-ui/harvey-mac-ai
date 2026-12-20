@@ -118,17 +118,20 @@ struct LabView: View {
             ScrollView {
                 if let s = model.state {
                     VStack(alignment: .leading, spacing: 14) {
-                        if check.observed != .enabled { summary(s) }
+                        // Once the user has checked Siri, put the interactive controls
+                        // above the hardware summary. Keep any warnings in view.
+                        let summaryFirst = check.observed == .unchecked || s.caution != nil
+                        if summaryFirst { summary(s) }
                         settings(s)
                         if check.observed == .enabled { verify }
                         if s.allows(.reloadSession, observed: check.observed, composer: check.composer) {
                             sessionReload(s)
                         }
-                        if check.observed == .enabled { summary(s) }
-                        else if check.observed != .unchecked {
+                        if check.observed != .enabled && check.observed != .unchecked {
                             if s.supported { writingTools }
                             if check.observed.missingChatGPT && s.offersExperiment(check.observed, composer: check.composer) { experiments(s) }
                         }
+                        if !summaryFirst { summary(s) }
                         if s.owned || s.locationStore { recovery(s) }
                     }.padding(.horizontal, 22).padding(.vertical, 16)
                 } else { Text("正在检查本机环境与组件…").padding(35) }
@@ -215,24 +218,27 @@ struct LabView: View {
                 Text("查看「Apple 智能与 Siri → 扩展」。若显示 Set Up Extensions，先打开扩展列表。")
                     .foregroundStyle(.secondary)
             }
-            Picker("设置页显示", selection: $model.evidence.observed) {
-                ForEach(Observation.allCases, id: \.self) { status in Text(status.rawValue).tag(status) }
-            }.accessibilityIdentifier("observation")
+            HStack {
+                Picker("设置页显示", selection: $model.evidence.observed) {
+                    ForEach(Observation.allCases, id: \.self) { status in Text(status.rawValue).tag(status) }
+                }.accessibilityIdentifier("observation")
+                Spacer()
+                switch s.review(check) {
+                case .restrictions:
+                    Button("查看屏幕时间限制") { openSettings(.restrictions) }
+                case .language:
+                    Button("打开语言与地区") { openSettings(.language) }
+                case .serviceRegion:
+                    Link("ChatGPT 支持地区", destination: URL(string: "https://help.openai.com/en/articles/7947663-chatgpt-supported-countries")!)
+                        .accessibilityIdentifier("supported-regions")
+                case nil: EmptyView()
+                }
+            }
             if s.caution != s.next(check) && check.observed != .enabled {
                 Text(s.next(check)).font(.callout).fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(11)
                     .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 9))
                     .accessibilityIdentifier("next-step")
-            }
-            switch s.review(check) {
-            case .restrictions:
-                Button("查看屏幕时间限制") { openSettings(.restrictions) }
-            case .language:
-                Button("打开语言与地区") { openSettings(.language) }
-            case .serviceRegion:
-                Link("核对 ChatGPT 支持地区", destination: URL(string: "https://help.openai.com/en/articles/7947663-chatgpt-supported-countries")!)
-                    .accessibilityIdentifier("supported-regions")
-            case nil: EmptyView()
             }
         }.card()
     }

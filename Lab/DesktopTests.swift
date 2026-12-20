@@ -106,13 +106,17 @@ final class LabUITests: XCTestCase {
         XCTAssertFalse(app.buttons["authorize"].exists)
         let sample = app.buttons["copy-sample"].firstMatch
         XCTAssertTrue(sample.waitForExistence(timeout: 3))
+        XCTAssertTrue(sample.wait(for: \.isHittable, toEqual: true, timeout: 4))
         sample.click()
-        proofread.click()
-        app.menuItems["提示选区过短"].firstMatch.click()
-        XCTAssertFalse(app.checkBoxes.firstMatch.exists)
-        proofread.click()
-        app.menuItems["返回结果"].firstMatch.click()
-        XCTAssertFalse(app.checkBoxes.firstMatch.exists)
+        for result in ["提示选区过短", "返回结果"] {
+            XCTAssertTrue(proofread.wait(for: \.isHittable, toEqual: true, timeout: 4))
+            proofread.click()
+            let choice = app.menuItems[result].firstMatch
+            XCTAssertTrue(choice.waitForExistence(timeout: 4))
+            choice.click()
+            XCTAssertFalse(app.checkBoxes.firstMatch.exists)
+        }
+        XCTAssertTrue(composer.wait(for: \.isHittable, toEqual: true, timeout: 4))
         composer.click()
         app.menuItems["Qwen（千问）"].firstMatch.click()
         let provider = app.staticTexts["compose-hint"].firstMatch
